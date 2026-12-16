@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Overpass,
 h1,h2,p{margin:0}h1{font-size:clamp(34px,6vw,52px);font-weight:900;line-height:1.05}
 button{font:700 16px/1 Overpass,"Trebuchet MS",sans-serif;min-height:44px;padding:4px 16px 0;border:2px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
 button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
-button:disabled{opacity:.4;cursor:default}
+button{touch-action:manipulation}button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid #1f6fd6;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -149,7 +149,7 @@ function load(m,fresh,go,link){if(linked()&&(!link&&store.get('game.'+m)?.seed!=
  const want=m==='daily'?'daily-'+day():link||null;let g=store.get('game.'+m);
  if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,time:0,hints:0,won:false};
  const num=+g.seed.slice(6);level=m==='daily'?WEEK[dow(num)]:link?link.split('-')[0]:m;P=make(level,hash(g.seed));$('kind').textContent=m==='daily'?num===1?'Puzzle #0 is for practice. Day 1 is tomorrow.':`${DAYS[dow(num)]}’s puzzle is ${level}.`:link?`A friend’s extra level (${level}), not today’s daily.`:`Extra level (${level}), not today’s daily.`;N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
- G=g;G.started=!!(go||g.started||g.won||g.time||g.paths.some(p=>p.length>1));hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
+ G=g;if(G.hc){G.hc=[...new Set(G.hc)];G.hints=G.hc.length}G.started=!!(go||g.started||g.won||g.time||g.paths.some(p=>p.length>1));hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
  $('target').textContent=P.target;$('goal').textContent=P.target;$('signT').textContent='Target number '+P.target;
  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
 
@@ -166,8 +166,9 @@ function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*10
   if(good(i))s+=`<path d="${line(p)}" fill="none" stroke="#ffe27a" stroke-width="4" stroke-dasharray="11 13" opacity=".75"/>`});
  for(let c=0;c<n*n;c++){const t=P.tiles[c];if(!t)continue;const[x,y]=xy(c),o=owner(c);
   s+=`<text x="${x}" y="${y+13}" font-size="36" fill="${o<0?'var(--op)':'#fff'}"${o<0?'':` stroke="${COL[o]}" stroke-width="9" paint-order="stroke"`}>${t.o}${t.n}</text>`}
- P.cars.forEach((k,i)=>{const[x,y]=xy(k.at),m=k.moves,l=left(i);s+=`<g id="c${i}">${car(i,x,y-6)}<text x="${x}" y="${y+13}" font-size="31" fill="#fff">${k.v}</text></g>`;
-  if(G.won)return;s+=`<rect x="${x-m*6-4}" y="${y+31}" width="${m*12+8}" height="16" rx="8" fill="#fff8e8"/>`;for(let d=0;d<m;d++)s+=`<circle cx="${x+(d-(m-1)/2)*12}" cy="${y+39}" r="4" fill="${d<l?COL[i]:'none'}" stroke="${COL[i]}" stroke-width="2"/>`});
+ P.cars.forEach((k,i)=>{if(G.won){const p=G.paths[i],[x,y]=xy(p.at(-1)),[u,v]=xy(p.at(-2));s+=`<g id="c${i}">${car(i,x,y,Math.atan2(y-v,x-u)*180/Math.PI+90)}<text x="${x}" y="${y+12}" font-size="31" fill="#fff">${P.target}</text></g>`;return}
+  const[x,y]=xy(k.at),m=k.moves,l=left(i);s+=`<g id="c${i}">${car(i,x,y-6)}<text x="${x}" y="${y+13}" font-size="31" fill="#fff">${k.v}</text></g>`;
+  s+=`<rect x="${x-m*6-4}" y="${y+31}" width="${m*12+8}" height="16" rx="8" fill="#fff8e8"/>`;for(let d=0;d<m;d++)s+=`<circle cx="${x+(d-(m-1)/2)*12}" cy="${y+39}" r="4" fill="${d<l?COL[i]:'none'}" stroke="${COL[i]}" stroke-width="2"/>`});
  G.paths.forEach((p,i)=>{if(p.length<2||G.won)return;const[x,y]=xy(p[p.length-1]),v=total(i),g=good(i),t=String(v),w=24+t.length*14+(g?32:0);
   s+=`<rect x="${x+48-w}" y="${y-50}" width="${w}" height="32" rx="16" fill="${g?'#ffe27a':'#1f1a17'}" stroke="#fff8e8" stroke-width="3"/><text x="${x+48-w/2+(g?15:0)}" y="${y-26}" font-size="22" fill="${g?'#1f1a17':'#fff'}">${t}</text>`;if(g)s+=flag(x+60-w,y-46,.9)});
  if(G.won)G.paths.forEach(p=>{const[x,y]=xy(p.at(-1));s+=`<circle cx="${x+30}" cy="${y-30}" r="20" fill="#ffe27a" stroke="#fff8e8" stroke-width="3"/>`+flag(x+18,y-41,.9)});
@@ -181,6 +182,8 @@ function streak(){const k=store.get('streak');return k&&Number.isInteger(k.n)&&N
 function result(){const k=streak(),hc=G.hc||[],d=mode==='daily',n=+G.seed.slice(6);
  const rows=G.order.map(i=>G.paths[i].slice(1).map(c=>hc.includes(c)?'💡':SQ[i]).join(''));
  return [`🚧 Detour ${d?'Daily #'+(n-1):'Extra Level'} · ${d&&n===1?'Practice Day':level[0].toUpperCase()+level.slice(1)}`,`🎯 ${P.target} in ${fmt(G.time)}`,'',...rows,'',G.hints?`💡 ${G.hints} ${G.hints===1?'hint':'hints'}`:'🏁 No hints',...(d&&k&&k.last===n&&k.n>1?[`🔥 ${k.n}-day streak`]:[])].join('\n')}
+// Write only what changed: phones can drop a tap if the button under the finger is rewritten
+function put(id,t){t=String(t);if($(id).textContent!==t)$(id).textContent=t}
 function status(){let t=msg;
  if(!G.started)t='The clock starts when you press Play.';
  else if(!t&&G.won)t='All '+P.cars.length+' cars reached '+P.target+'.';
@@ -188,18 +191,18 @@ function status(){let t=msg;
   t+=good(i)?'. That hits the target.':l?`. ${l} ${l===1?'move':'moves'} left.`:`. Out of moves, and it needs ${P.target}.`}
  else if(!t)t='Drag a car to start its route.';
  if(G.started&&!G.won&&!msg){const b=P.cars.map((_,i)=>i).filter(i=>i!==active&&boxed(i));if(b.length)t+=b.length>1?` ${b.length} cars are now boxed in.`:` But the ${P.cars[b[0]].v} car is now boxed in.`}
- $('say').textContent=t;$('time').textContent=fmt(G.time);$('win').hidden=!G.won;daily();
+ put('say',t);put('time',fmt(G.time));$('win').hidden=!G.won;daily();
  $('undo').disabled=!hist.length||G.won;$('reset').disabled=G.won||G.paths.every(p=>p.length<2);cool();
- if(G.won)$('stats').textContent=result()}
+ if(G.won)put('stats',result())}
 
 // Time left until midnight Eastern, allowing for the two clock-change days
 const HMS=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',hour:'numeric',minute:'numeric',second:'numeric'});
 const secs=t=>{const o={};for(const x of HMS.formatToParts(t))o[x.type]=+x.value;return o.hour*3600+o.minute*60+o.second};
 function untilNext(){const now=Date.now();let t=now+(86400-secs(now))*1000;const off=secs(t);t+=off>43200?(86400-off)*1000:-off*1000;return Math.max(60,(t-now)/1000)}
-function daily(){const k=streak(),today=day(),on=k&&k.n>0&&k.last>=today-1;$('streak').textContent='Streak: '+(on?k.n:0);
+function daily(){const k=streak(),today=day(),on=k&&k.n>0&&k.last>=today-1;put('streak','Streak: '+(on?k.n:0));
  const won=G.won&&mode==='daily',old=won&&G.seed!=='daily-'+today,m=Math.ceil(untilNext()/60),h=m/60|0;
- $('next').hidden=!won;$('next').textContent=old?'A new daily puzzle is ready.':`${today===1?'Day 1 starts':'Next puzzle'} in ${h?h+'h ':''}${m%60}m.`;
- $('more').textContent=old?'Play today’s puzzle':won?'Play a practice puzzle':'Play another'}
+ $('next').hidden=!won;put('next',old?'A new daily puzzle is ready.':`${today===1?'Day 1 starts':'Next puzzle'} in ${h?h+'h ':''}${m%60}m.`);
+ put('more',old?'Play today’s puzzle':won?'Play a practice puzzle':'Play another')}
 setInterval(()=>daily(),5000);
 // Hints recharge for 10 seconds, even across a reload or a new puzzle
 const WAIT=10;let hintAt=store.get('hintAt')||0;
@@ -244,7 +247,7 @@ B.addEventListener('keydown',e=>{if(!G.started||G.won)return;const n=P.n,d={Arro
   if(held>=0){const b=snap();step(held,c);cursor=G.paths[held].at(-1);commit(b)}else{cursor=c;msg=''}draw();check()}
  else if(e.key==='Enter'||e.key===' '){e.preventDefault();keyOn=true;msg='';if(held>=0)held=-1;else{const o=owner(cursor);if(o<0)msg='Routes start from a car.';else{const b=snap(),p=G.paths[o];p.length=p.indexOf(cursor)+1;held=active=o;commit(b);msg='Car picked up. Use the arrow keys to drive.'}}draw()}
  else if(e.key==='Escape'){held=-1;draw()}});
-B.addEventListener('blur',()=>{keyOn=false;held=-1;draw()});
+B.addEventListener('blur',()=>{held=-1;if(keyOn){keyOn=false;if(!G.won)draw()}});
 $('play').onclick=()=>{G.started=true;save();draw();B.focus({preventScroll:true})};
 $('undo').onclick=()=>{if(hist.length){G.paths=JSON.parse(hist.pop());msg='';active=-1;save();draw()}};
 $('reset').onclick=()=>{const b=snap();G.paths=P.cars.map(c=>[c.at]);msg='';active=-1;commit(b);draw()};
@@ -253,10 +256,11 @@ $('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();s
  const order=P.cars.map((_,i)=>i).sort((x,y)=>(y===active)-(x===active)||P.cars[x].moves-P.cars[y].moves);
  for(const i of order){const s=P.sol[i],p=G.paths[i];let k=0;while(k<p.length&&p[k]===s[k])k++;if(k===s.length)continue;
   const o=owner(s[k]);if(o>=0&&o!==i){const q=G.paths[o];q.length=q.indexOf(s[k])}
-  G.paths[i]=s.slice(0,k+1);active=i;(G.hc=G.hc||[]).push(s[k]);break}
- G.hints++;msg='';commit(b);save();draw();check()};
+  G.paths[i]=s.slice(0,k+1);active=i;G.hc=G.hc||[];if(!G.hc.includes(s[k]))G.hc.push(s[k]);break}
+ G.hints=G.hc.length; // being shown the same tile again doesn't count twice
+msg='';commit(b);save();draw();check()};
 $('modes').onclick=e=>{const m=e.target.dataset.m;if(m)load(m,m!=='daily'&&(m===mode||store.get('game.'+m)?.won))};
-$('more').onclick=()=>mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);
+$('more').onclick=()=>{mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);if(B.getBoundingClientRect().top<0)document.querySelector('.play').scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'})};
 $('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
  try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch{$('say').textContent=t}setTimeout(()=>$('share').textContent='Copy result',1800)};
 setInterval(()=>{if(G.started&&!G.won&&!document.hidden){G.time++;$('time').textContent=fmt(G.time);save()}},1000);
