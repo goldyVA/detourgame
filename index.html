@@ -132,10 +132,10 @@ const owner=c=>G.paths.findIndex(p=>p.includes(c));
 const save=()=>{const o=(G.order||[]).filter(good);G.paths.forEach((_,i)=>{if(good(i)&&!o.includes(i))o.push(i)});G.order=o;store.set('game.'+mode,G)};
 
 // A link ending in #hard-abc123 opens that exact extra puzzle. It is kept apart from the player's own games
-// Detour began at goldyva.github.io. Visitors there go to the new address, bringing their streak in the link.
+// Visitors to the game's first address go to the new one, bringing their streak in the link.
 // The picture only loads once the new site is really up, and a game under way is left alone
 const HOME='https://playdetour.win/';
-function moved(){if(location.hostname!=='goldyva.github.io')return;const i=new Image();
+function moved(){if(!location.hostname.endsWith('.github.io'))return;const i=new Image();
  i.onload=()=>{if(G.started&&!G.won)return;const k=streak(),l=linked();location.replace(HOME+(k?`#streak-${k.n}-${k.last}${l?'-'+l:''}`:l?'#'+l:''))};i.src=HOME+'icon.png?'+Date.now()}
 function arrive(){const a=/^#streak-(\d{1,5})-(\d{1,5})(?:-([a-z]+-[a-z0-9]+))?$/.exec(location.hash);if(!a)return;
  const n=+a[1],last=+a[2],k=streak();if(last<=day()&&last>1&&n>0&&(!k||last>k.last||last===k.last&&n>k.n))store.set('streak',{n:Math.min(n,last-1),last});
