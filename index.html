@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detour</title>
+<meta name="claude:search" content="Detour is a daily math path puzzle game. Players drag numbered cars across a grid of tiles such as +3 and ×2 so every car reaches the same target number and every tile is used once. It looks like a road-works board with a big orange sign. Similar to LinkedIn's Wend, Zip and Sumbreak.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffc421,#2c1633);--ink:light-dark(#1f1a17,#fff1dc);--lot:light-dark(#35323b,#160b1b);--tile:light-dark(#fff8e8,#51405c);--op:light-dark(#1f1a17,#fff1dc);--sign:#ff6a13;--pop:light-dark(#fff8e8,#42264b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Overpass,"Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:clamp(34px,6vw,52px);font-weight:900;line-height:1.05}
+button{font:700 16px/1 Overpass,"Trebuchet MS",sans-serif;min-height:44px;padding:4px 16px 0;border:2px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #1f6fd6;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 44px;grid-template-columns:minmax(0,1fr)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:12px;align-items:center}
+.sign{width:100%;display:block}.sign text{font-family:Overpass,"Trebuchet MS",sans-serif;font-weight:900;text-anchor:middle;fill:#1f1a17}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.play{width:100%;max-width:min(560px,calc(100vh - 110px));min-width:min(100%,300px);margin:auto}
+@media(min-width:860px){main{grid-template-columns:330px minmax(0,1fr);grid-template-rows:auto auto 1fr;padding-top:36px}
+.play{grid-column:2;grid-row:1/4}.head{grid-template-columns:minmax(0,1fr)}.sign{width:210px}}
+</style>
+<main>
+<header class="head"><div><h1>Detour</h1><p>Get every car to <b id="goal">the target</b>.</p></div>
+<svg class="sign" viewBox="0 0 200 200" role="img" aria-labelledby="signT"><title id="signT">Target number</title>
+<rect x="33" y="37" width="134" height="134" rx="14" transform="rotate(45 100 104)" fill="#0003"/>
+<rect x="33" y="33" width="134" height="134" rx="14" transform="rotate(45 100 100)" fill="#ff6a13"/>
+<rect x="40" y="40" width="120" height="120" rx="9" transform="rotate(45 100 100)" fill="none" stroke="#1f1a17" stroke-width="5"/>
+<text x="100" y="66" font-size="20">target</text><text id="target" x="100" y="131" font-size="72">–</text></svg></header>
+<style>
+.bar{height:24px;border-radius:6px;background:repeating-linear-gradient(115deg,#ff6a13 0 26px,#fff8e8 26px 52px);border:3px solid var(--lot);position:relative;margin:12px 0 -4px}
+.bar i{position:absolute;top:-17px;width:20px;height:20px;border-radius:50% 50% 4px 4px;background:#ffdf5e;border:3px solid var(--lot)}
+#board{display:block;width:100%;background:var(--lot);border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#board text{font-family:Overpass,"Trebuchet MS",sans-serif;font-weight:900;text-anchor:middle;pointer-events:none}
+#say{min-height:56px;padding:10px 2px 6px;font-weight:700;font-size:18px;line-height:1.25}
+.tools{align-items:center}#hint{min-width:108px;font-variant-numeric:tabular-nums}#time{margin-left:auto;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
+#win{background:var(--pop);border-radius:14px;padding:16px;margin-bottom:12px}#win h2{font-size:26px;font-weight:900;line-height:1.1}#win p{margin:4px 0 12px}
+</style>
+<section class="play" aria-label="Puzzle">
+<div class="bar"><i style="left:12%"></i><i style="right:12%"></i></div>
+<svg id="board" tabindex="0" role="application" aria-label="Puzzle board. Arrow keys move the cursor. Press Enter on a car to pick it up, arrows to drive it, Enter to let go." aria-describedby="say"></svg>
+<p id="say" aria-live="polite"></p>
+<div id="win" hidden><h2>Everyone made it.</h2><p id="stats"></p><div class="row"><button class="main" id="share">Copy result</button><button id="more">Play another</button></div></div>
+<div class="row tools"><button id="undo">Undo</button><button id="reset">Reset</button><button id="hint">Hint</button><span id="time">0:00</span></div>
+</section>
+<style>
+.rules ul{margin:6px 0 0;padding-left:20px}.rules li{margin:6px 0}summary{font-weight:900;font-size:19px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+summary::after{content:"+";margin-left:10px}details[open] summary::after{content:"–"}
+#modes button{padding-inline:13px}
+</style>
+<nav class="row" aria-label="Choose a puzzle" id="modes"><button data-m="daily">Today</button><button data-m="easy">Easy</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button></nav>
+<details class="rules" id="rules" open><summary>How to play</summary><ul>
+<li>Drag a car up, down, left or right. Each tile it crosses changes its number.</li>
+<li>Each dot under a car is one move. Four dots means it crosses exactly four tiles and finishes on the target.</li>
+<li>Do the math in the order you drive: 4, then +2, then ×3 is 18.</li>
+<li>Numbers stay whole and above zero, so a 7 can’t cross ÷2.</li>
+<li>Every tile gets used once. There is only one solution.</li></ul></details>
+</main>
+<script>
+/*CORE*/
+const SIZES={daily:[5,5],easy:[4,4],medium:[5,5],hard:[6,7]};
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function apply(v,t){const r=t.o==='+'?v+t.n:t.o==='−'?v-t.n:t.o==='×'?v*t.n:v/t.n;return Number.isInteger(r)&&r>0&&r<=999?r:null}
+function near(n){return Array.from({length:n*n},(_,i)=>{const r=i/n|0,c=i%n,a=[];if(r)a.push(i-n);if(r<n-1)a.push(i+n);if(c)a.push(i-1);if(c<n-1)a.push(i+1);return a})}
+// Every route from each car that uses exactly its moves and ends on the target
+function routes(p,cap){const N=near(p.n),taken=new Set(p.cars.map(c=>c.at));
+ return p.cars.map(car=>{const out=[],path=[car.at];
+  (function go(v){if(path.length===car.moves+1){if(v===p.target)out.push(path.slice());return}
+   for(const j of N[path[path.length-1]]){if(taken.has(j)||path.includes(j))continue;const w=apply(v,p.tiles[j]);if(w===null)continue;path.push(j);go(w);path.pop()}})(car.v);return out})}
+function count(p,max=2){const R=routes(p).sort((a,b)=>a.length-b.length),used=new Uint8Array(p.n*p.n);let k=0;
+ (function go(i){if(i===R.length){k++;return}
+  for(const r of R[i]){if(r.some(x=>used[x]))continue;for(const x of r)used[x]=1;go(i+1);for(const x of r)used[x]=0;if(k>=max)return}})(0);return k}
+function ham(n,R){const N=near(n);let p=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)p.push(r*n+(r%2?n-1-c:c));
+ for(let k=0;k<n*n*12;k++){if(R()<.5)p.reverse();const a=N[p[0]],x=a[R()*a.length|0],i=p.indexOf(x);if(i>1)p=p.slice(0,i).reverse().concat(p.slice(i))}return p}
+function make(mode,seed){const [n,k]=SIZES[mode],R=rng(seed),ri=(a,b)=>a+(R()*(b-a+1)|0);
+ for(;;){const h=ham(n,R),L=Array(k).fill(3);let left=n*n-3*k;while(left){const i=ri(0,k-1);if(L[i]<7){L[i]++;left--}}
+  for(let t=0;t<12;t++){const target=ri(8,30),tiles=[],cars=[],sol=[];let at=0,ok=true;
+   for(const len of L){const s=h.slice(at,at+len);at+=len;if(R()<.5)s.reverse();let done=false;
+    for(let q=0;q<80&&!done;q++){let v=ri(2,20);const v0=v,ts=[];if(v===target)continue;
+     for(let i=1;i<len;i++){let c=[];
+      if(i<len-1){c=[{o:'+',n:ri(1,9)},{o:'−',n:ri(1,9)},{o:'×',n:ri(2,4)},{o:'÷',n:ri(2,4)}]}
+      else{const d=target-v;if(d>0&&d<10)c.push({o:'+',n:d});if(d<0&&d>-10)c.push({o:'−',n:-d});for(const m of[2,3,4]){if(v*m===target)c.push({o:'×',n:m});if(v===target*m)c.push({o:'÷',n:m})}}
+      c=c.filter(x=>{const w=apply(v,x);return w!==null&&w<=60&&(i===len-1||w!==target)});if(!c.length)break;
+      const x=c[R()*c.length|0];ts.push(x);v=apply(v,x)}
+     if(ts.length===len-1){done=true;cars.push({at:s[0],v:v0,moves:len-1});sol.push(s);ts.forEach((x,i)=>tiles[s[i+1]]=x)}}
+    if(!done){ok=false;break}}
+   if(!ok)continue;const p={n,target,tiles,cars,sol};if(count(p)===1)return p}}}
+/*END*/
+{
+const $=id=>document.getElementById(id),B=$('board'),COL=['#d8342b','#1f6fd6','#7b3fc4','#16805a','#c92d7d','#8a561c','#0d7b88'];
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const store={get(k){try{return JSON.parse(localStorage.getItem('detour.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('detour.'+k,JSON.stringify(v))}catch{}}};
+const day=(d=new Date())=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,16))/864e5)+1;
+let mode,P,G,N,active=-1,cursor=0,keyOn=false,held=-1,drag=null,hist=[],msg='',driving=0;
+const fmt=s=>(s/60|0)+':'+String(s%60).padStart(2,'0');
+const total=i=>G.paths[i].slice(1).reduce((v,c)=>apply(v,P.tiles[c]),P.cars[i].v);
+const left=i=>P.cars[i].moves+1-G.paths[i].length;
+const good=i=>!left(i)&&total(i)===P.target;
+const owner=c=>G.paths.findIndex(p=>p.includes(c));
+const save=()=>store.set('game.'+mode,G);
+
+function load(m,fresh){mode=m;store.set('mode',m);cancelAnimationFrame(driving);
+ const want=m==='daily'?'daily-'+day():null;let g=store.get('game.'+m);
+ if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,time:0,hints:0,won:false};
+ P=make(m,hash(g.seed));N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
+ G=g;hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
+ $('target').textContent=P.target;$('goal').textContent=P.target;$('signT').textContent='Target number '+P.target;
+ for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
+
+function car(i,x,y,a=0){const c=COL[i];return `<g transform="translate(${x} ${y}) rotate(${a})"><g fill="#17131a"><rect x="-31" y="-27" width="9" height="17" rx="3"/><rect x="22" y="-27" width="9" height="17" rx="3"/><rect x="-31" y="13" width="9" height="17" rx="3"/><rect x="22" y="13" width="9" height="17" rx="3"/></g><rect x="-27" y="-37" width="54" height="74" rx="15" fill="${c}"/><path d="M-19-18Q0-29 19-18L16-9H-16Z" fill="#cfeaf5"/><path d="M-16 26H16L18 31Q0 36-18 31Z" fill="#cfeaf5"/><rect x="-21" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/><rect x="12" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/></g>`}
+const xy=c=>[50+(c%P.n)*100,50+(c/P.n|0)*100];
+const line=p=>'M'+p.map(c=>xy(c).join(' ')).join('L');
+function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*100+20}`);let s='';
+ for(let c=0;c<n*n;c++){const[x,y]=xy(c);s+=`<rect x="${x-46}" y="${y-46}" width="92" height="92" rx="13" fill="var(--tile)"/>`}
+ G.paths.forEach((p,i)=>{if(p.length<2)return;const bad=!left(i)&&!good(i);s+=`<path id="r${i}" d="${line(p)}" fill="none" stroke="${COL[i]}" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"${bad?' opacity=".6"':''}/>`;
+  if(good(i))s+=`<path d="${line(p)}" fill="none" stroke="#ffe27a" stroke-width="4" stroke-dasharray="11 13" opacity=".75"/>`});
+ for(let c=0;c<n*n;c++){const t=P.tiles[c];if(!t)continue;const[x,y]=xy(c),o=owner(c);
+  s+=`<text x="${x}" y="${y+13}" font-size="36" fill="${o<0?'var(--op)':'#fff'}"${o<0?'':` stroke="${COL[o]}" stroke-width="9" paint-order="stroke"`}>${t.o}${t.n}</text>`}
+ P.cars.forEach((k,i)=>{const[x,y]=xy(k.at),m=k.moves,l=left(i);s+=`<g id="c${i}">${car(i,x,y-6)}<text x="${x}" y="${y+13}" font-size="31" fill="#fff">${k.v}</text></g>`;
+  if(G.won)return;s+=`<rect x="${x-m*6-4}" y="${y+31}" width="${m*12+8}" height="16" rx="8" fill="#fff8e8"/>`;for(let d=0;d<m;d++)s+=`<circle cx="${x+(d-(m-1)/2)*12}" cy="${y+39}" r="4" fill="${d<l?COL[i]:'none'}" stroke="${COL[i]}" stroke-width="2"/>`});
+ G.paths.forEach((p,i)=>{if(p.length<2||G.won)return;const[x,y]=xy(p[p.length-1]),v=total(i),g=good(i),t=String(v),w=24+t.length*14;
+  s+=`<rect x="${x+48-w}" y="${y-50}" width="${w}" height="32" rx="16" fill="${g?'#ffe27a':'#1f1a17'}" stroke="#fff8e8" stroke-width="3"/><text x="${x+48-w/2}" y="${y-26}" font-size="22" fill="${g?'#1f1a17':'#fff'}">${t}</text>`});
+ if(keyOn){const[x,y]=xy(cursor);s+=`<rect x="${x-47}" y="${y-47}" width="94" height="94" rx="14" fill="none" stroke="${held<0?'#1f6fd6':'#ff6a13'}" stroke-width="7"/>`}
+ B.innerHTML=s;status()}
+function status(){let t=msg;
+ if(!t&&G.won)t='All '+P.cars.length+' cars reached '+P.target+'.';
+ else if(!t&&active>=0&&G.paths[active].length>1){const i=active,l=left(i),v=total(i);t=[P.cars[i].v,...G.paths[i].slice(1).map(c=>P.tiles[c].o+P.tiles[c].n)].join(' ')+' = '+v;
+  t+=good(i)?'. That car is home.':l?`. ${l} ${l===1?'move':'moves'} left.`:`. Out of moves, and it needs ${P.target}.`}
+ else if(!t)t='Drag a car to start its route.';
+ $('say').textContent=t;$('time').textContent=fmt(G.time);$('win').hidden=!G.won;
+ $('undo').disabled=!hist.length||G.won;$('reset').disabled=G.won||G.paths.every(p=>p.length<2);cool();
+ if(G.won){const h=G.hints?`${G.hints} ${G.hints===1?'hint':'hints'}`:'no hints',k=store.get('streak');$('stats').textContent=`${fmt(G.time)} with ${h}.`+(mode==='daily'&&k?` Daily streak: ${k.n}.`:'')}}
+
+// Hints recharge for 10 seconds, even across a reload or a new puzzle
+const WAIT=10;let hintAt=store.get('hintAt')||0;
+function cool(){const w=Math.min(WAIT,Math.ceil(WAIT-(Date.now()-hintAt)/1000)),b=$('hint'),t=w>0&&!G.won?'Hint in '+w:'Hint';b.disabled=G.won||w>0;if(b.textContent!==t)b.textContent=t}
+setInterval(()=>cool(),250);
+const snap=()=>JSON.stringify(G.paths);
+const commit=b=>{if(b!==snap()){hist.push(b);save()}};
+// Try to drive car i onto cell c. Returns true if the route changed.
+function step(i,c){const p=G.paths[i],tail=p[p.length-1];msg='';
+ if(c===tail)return false;if(c===p[p.length-2]){p.pop();return true}
+ if(!N[tail].includes(c))return false;
+ if(p.includes(c))return false;
+ if(!P.tiles[c]){msg='Another car is parked there.';return false}
+ if(owner(c)>=0){msg='That tile is already on another route.';return false}
+ if(!left(i)){msg=good(i)?'':'No moves left. Back up to try another way.';return false}
+ const v=total(i),w=apply(v,P.tiles[c]);
+ if(w===null){const t=P.tiles[c];msg=t.o==='÷'?`${v} doesn’t divide evenly by ${t.n}.`:t.o==='−'?`${v} − ${t.n} would drop below 1.`:'That number gets too big.';return false}
+ p.push(c);return true}
+function check(){if(G.won||!P.cars.every((_,i)=>good(i)))return;G.won=true;msg='';held=-1;keyOn=false;
+ if(mode==='daily'){const d=day(),k=store.get('streak')||{n:0,last:0};if(G.seed==='daily-'+d&&k.last!==d)store.set('streak',{n:k.last===d-1?k.n+1:1,last:d})}
+ save();draw();parade()}
+function parade(){if(calm.matches)return;const t0=performance.now();
+ (function f(t){const u=Math.min(1,Math.max(0,(t-t0)/1500)),e=u*u*(3-2*u);
+  P.cars.forEach((k,i)=>{const r=$('r'+i),g=$('c'+i);if(!r||!g)return;const L=r.getTotalLength(),a=r.getPointAtLength(e*L),b=r.getPointAtLength(Math.min(L,e*L+3)),z=r.getPointAtLength(Math.max(0,e*L-3));
+   const ang=Math.atan2(b.y-z.y,b.x-z.x)*180/Math.PI+90;g.innerHTML=car(i,a.x,a.y,ang)+`<text x="${a.x}" y="${a.y+12}" font-size="31" fill="#fff">${u===1?P.target:k.v}</text>`});
+  if(u<1)driving=requestAnimationFrame(f)})(t0)}
+
+function cell(x,y,strict){const r=B.getBoundingClientRect(),w=P.n*100+20,px=(x-r.left)/r.width*w-10,py=(y-r.top)/r.height*w-10,c=Math.floor(px/100),q=Math.floor(py/100);
+ if(c<0||q<0||c>=P.n||q>=P.n)return-1;if(strict&&(Math.abs(px-c*100-50)>40||Math.abs(py-q*100-50)>40))return-1;return q*P.n+c}
+B.addEventListener('pointerdown',e=>{if(G.won||drag||e.button)return;keyOn=false;held=-1;const c=cell(e.clientX,e.clientY);if(c<0)return;const before=snap(),o=owner(c);msg='';
+ if(o>=0){active=o;const p=G.paths[o];p.length=p.indexOf(c)+1}
+ else if(active<0||!N[G.paths[active].at(-1)].includes(c)){msg='Routes start from a car.';draw();return}
+ else step(active,c);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,before};try{B.setPointerCapture(e.pointerId)}catch{}draw()});
+B.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,k=Math.max(1,Math.ceil(Math.hypot(dx,dy)/8));let ch=false,m=msg;
+ for(let i=1;i<=k;i++){const c=cell(drag.x+dx*i/k,drag.y+dy*i/k,true);if(c>=0&&step(active,c))ch=true}
+ drag.x=e.clientX;drag.y=e.clientY;if(ch)draw();else if(m!==msg)status()});
+const drop=e=>{if(!drag||e.pointerId!==drag.id)return;commit(drag.before);drag=null;check()};
+B.addEventListener('pointerup',drop);B.addEventListener('pointercancel',drop);
+B.addEventListener('keydown',e=>{if(G.won)return;const n=P.n,d={ArrowUp:-n,ArrowDown:n,ArrowLeft:-1,ArrowRight:1}[e.key];
+ if(d){e.preventDefault();keyOn=true;const c=cursor+d;if(!N[cursor].includes(c)){draw();return}
+  if(held>=0){const b=snap();step(held,c);cursor=G.paths[held].at(-1);commit(b)}else{cursor=c;msg=''}draw();check()}
+ else if(e.key==='Enter'||e.key===' '){e.preventDefault();keyOn=true;msg='';if(held>=0)held=-1;else{const o=owner(cursor);if(o<0)msg='Routes start from a car.';else{const b=snap(),p=G.paths[o];p.length=p.indexOf(cursor)+1;held=active=o;commit(b);msg='Car picked up. Use the arrow keys to drive.'}}draw()}
+ else if(e.key==='Escape'){held=-1;draw()}});
+B.addEventListener('blur',()=>{keyOn=false;held=-1;draw()});
+$('undo').onclick=()=>{if(hist.length){G.paths=JSON.parse(hist.pop());msg='';active=-1;save();draw()}};
+$('reset').onclick=()=>{const b=snap();G.paths=P.cars.map(c=>[c.at]);msg='';active=-1;commit(b);draw()};
+$('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();store.set('hintAt',hintAt);const b=snap();
+ // The car touched last comes first, then the rest from fewest moves to most
+ const order=P.cars.map((_,i)=>i).sort((x,y)=>(y===active)-(x===active)||P.cars[x].moves-P.cars[y].moves);
+ for(const i of order){const s=P.sol[i],p=G.paths[i];let k=0;while(k<p.length&&p[k]===s[k])k++;if(k===s.length)continue;
+  const o=owner(s[k]);if(o>=0&&o!==i){const q=G.paths[o];q.length=q.indexOf(s[k])}
+  G.paths[i]=s.slice(0,k+1);active=i;break}
+ G.hints++;msg='';commit(b);save();draw();check()};
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(m)load(m,m!=='daily'&&(m===mode||store.get('game.'+m)?.won))};
+$('more').onclick=()=>load(mode==='daily'?'medium':mode,true);
+$('share').onclick=async()=>{const name=mode==='daily'?'Detour #'+G.seed.slice(6):'Detour ('+mode+')',web=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?'\n'+location.href.split('#')[0]:'';
+ const t=`${name}\nTarget ${P.target}, ${P.cars.length} cars home in ${fmt(G.time)}, ${G.hints?G.hints+(G.hints===1?' hint':' hints'):'no hints'}${web}`;
+ try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch{$('say').textContent=t}setTimeout(()=>$('share').textContent='Copy result',1800)};
+$('rules').open=store.get('rules')!==false;$('rules').ontoggle=()=>store.set('rules',$('rules').open);
+setInterval(()=>{if(!G.won&&!document.hidden&&(hist.length||drag||G.time)){G.time++;$('time').textContent=fmt(G.time);if(G.time%5===0)save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='daily'&&G.seed!=='daily-'+day())load('daily')});
+load(SIZES[store.get('mode')]?store.get('mode'):'daily');
+}
+</script></body></html>
