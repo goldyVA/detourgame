@@ -261,11 +261,14 @@ $('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();s
 msg='';commit(b);save();draw();check()};
 $('modes').onclick=e=>{const m=e.target.dataset.m;if(m)load(m,m!=='daily'&&(m===mode||store.get('game.'+m)?.won))};
 const another=()=>{mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);if(B.getBoundingClientRect().top<0)document.querySelector('.play').scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'})};
-// Act on the touch itself, since iPhones sometimes hold back the first click. A scroll can't be cancelled, so it is ignored
 $('more').onclick=another;
-$('more').addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!e.cancelable||document.elementFromPoint(t.clientX,t.clientY)!==$('more'))return;e.preventDefault();another()});
+// Every button acts on the touch itself, since iPhones sometimes hold back the first click.
+// A scroll can't be cancelled, so it is ignored
+document.addEventListener('touchend',e=>{const b=e.target.closest&&e.target.closest('button'),t=e.changedTouches[0];
+ if(!b||b.disabled||!e.cancelable||e.touches.length||!b.contains(document.elementFromPoint(t.clientX,t.clientY)))return;e.preventDefault();b.click()},{passive:false});
 $('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
- try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch{$('say').textContent=t}setTimeout(()=>$('share').textContent='Copy result',1800)};
+ let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;top:0;opacity:0;font-size:16px';document.body.append(a);a.select();a.setSelectionRange(0,t.length);try{ok=document.execCommand('copy')}catch{}a.remove()}
+ if(ok)$('share').textContent='Copied';else $('say').textContent=t;setTimeout(()=>$('share').textContent='Copy result',1800)};
 setInterval(()=>{if(G.started&&!G.won&&!document.hidden){G.time++;$('time').textContent=fmt(G.time);save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='daily'&&G.seed!=='daily-'+day()&&(G.won||G.paths.every(p=>p.length<2)))load('daily')});
 window.addEventListener('hashchange',()=>{if(linked()&&linked()!==G.seed)open()});
