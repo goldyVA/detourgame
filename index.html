@@ -48,18 +48,18 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 .bar{height:24px;border-radius:6px;background:repeating-linear-gradient(115deg,#ff6a13 0 26px,#fff8e8 26px 52px);border:3px solid var(--lot);position:relative;margin:12px 0 -4px}
 .bar i{position:absolute;top:-17px;width:20px;height:20px;border-radius:50% 50% 4px 4px;background:#ffdf5e;border:3px solid var(--lot)}
 #board{display:block;width:100%;background:var(--lot);border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
-#board text{font-family:Overpass,"Trebuchet MS",sans-serif;font-weight:900;text-anchor:middle;pointer-events:none}
+#board *{pointer-events:none}#board text{font-family:Overpass,"Trebuchet MS",sans-serif;font-weight:900;text-anchor:middle;pointer-events:none}
 @keyframes wave{50%{transform:skewY(-9deg) scaleX(.9)}}.won .wave{animation:wave .7s ease-in-out 6}
 .lot{position:relative}#play{position:absolute;inset:0;margin:auto;width:180px;height:76px;border-radius:18px;border:4px solid #1f1a17;background:#ff6a13;color:#1f1a17;font-size:34px;font-weight:900;padding-top:8px;box-shadow:0 6px 0 #1f1a17}#play:active{transform:translateY(4px);box-shadow:0 2px 0 #1f1a17}#play[hidden]{display:none}
 #say{min-height:56px;padding:10px 2px 6px;font-weight:700;font-size:18px;line-height:1.25}
 .tools{align-items:center}.tools button{padding-inline:11px}#hint{min-width:102px;font-variant-numeric:tabular-nums}#time{margin-left:auto;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
-#win{background:var(--pop);border-radius:14px;padding:16px;margin-bottom:12px}#win h2{font-size:26px;font-weight:900;line-height:1.1}#win .note{font-weight:500;font-size:15px;margin-top:-6px}#win p{margin:10px 0 14px;white-space:pre-line;font-weight:700;line-height:1.35}
+#win{background:var(--pop);border-radius:14px;padding:16px;margin-bottom:12px}#win .row{margin:12px 0 16px}#win p:last-child{margin-bottom:0}#win h2{font-size:26px;font-weight:900;line-height:1.1}#win .note{font-weight:500;font-size:15px;margin-top:-6px}#win p{margin:10px 0 14px;white-space:pre-line;font-weight:700;line-height:1.35}
 </style>
 <section class="play" aria-label="Puzzle">
 <div class="bar"><i style="left:12%"></i><i style="right:12%"></i></div>
 <div class="lot"><svg id="board" tabindex="0" role="application" aria-label="Puzzle board. Arrow keys move the cursor. Press Enter on a car to pick it up, arrows to drive it, Enter to let go." aria-describedby="say"></svg><button id="play" hidden>Play</button></div>
 <p id="say" aria-live="polite"></p>
-<div id="win" hidden><h2>Everyone made it.</h2><p id="stats"></p><p class="note">Cars are in the order you got them home.</p><p id="next"></p><div class="row"><button class="main" id="share">Copy result</button><button id="more">Play another</button></div></div>
+<div id="win" hidden><h2>Everyone made it.</h2><div class="row"><button class="main" id="share">Copy result</button><button id="more">Play another</button></div><p id="stats"></p><p class="note">Cars are in the order you got them home.</p><p id="next"></p></div>
 <div class="row tools"><button id="undo">Undo</button><button id="reset">Reset</button><button id="hint">Hint</button><span id="time">0:00</span></div>
 </section>
 <style>
@@ -260,7 +260,10 @@ $('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();s
  G.hints=G.hc.length; // being shown the same tile again doesn't count twice
 msg='';commit(b);save();draw();check()};
 $('modes').onclick=e=>{const m=e.target.dataset.m;if(m)load(m,m!=='daily'&&(m===mode||store.get('game.'+m)?.won))};
-$('more').onclick=()=>{mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);if(B.getBoundingClientRect().top<0)document.querySelector('.play').scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'})};
+const another=()=>{mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);if(B.getBoundingClientRect().top<0)document.querySelector('.play').scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'})};
+// Act on the touch itself, since iPhones sometimes hold back the first click. A scroll can't be cancelled, so it is ignored
+$('more').onclick=another;
+$('more').addEventListener('touchend',e=>{const t=e.changedTouches[0];if(!e.cancelable||document.elementFromPoint(t.clientX,t.clientY)!==$('more'))return;e.preventDefault();another()});
 $('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
  try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch{$('say').textContent=t}setTimeout(()=>$('share').textContent='Copy result',1800)};
 setInterval(()=>{if(G.started&&!G.won&&!document.hidden){G.time++;$('time').textContent=fmt(G.time);save()}},1000);
