@@ -37,6 +37,7 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 .bar i{position:absolute;top:-17px;width:20px;height:20px;border-radius:50% 50% 4px 4px;background:#ffdf5e;border:3px solid var(--lot)}
 #board{display:block;width:100%;background:var(--lot);border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 #board text{font-family:Overpass,"Trebuchet MS",sans-serif;font-weight:900;text-anchor:middle;pointer-events:none}
+@keyframes wave{50%{transform:skewY(-9deg) scaleX(.9)}}.won .wave{animation:wave .7s ease-in-out 6}
 #say{min-height:56px;padding:10px 2px 6px;font-weight:700;font-size:18px;line-height:1.25}
 .tools{align-items:center}.tools button{padding-inline:11px}#hint{min-width:102px;font-variant-numeric:tabular-nums}#time{margin-left:auto;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
 #win{background:var(--pop);border-radius:14px;padding:16px;margin-bottom:12px}#win h2{font-size:26px;font-weight:900;line-height:1.1}#win .note{font-weight:500;font-size:15px;margin-top:-6px}#win p{margin:10px 0 14px;white-space:pre-line;font-weight:700;line-height:1.35}
@@ -59,6 +60,7 @@ summary::after{content:"+";margin-left:10px}details[open] summary::after{content
 <li>Each dot under a car is one move. Four dots means it crosses exactly four tiles and finishes on the target.</li>
 <li>Do the math in the order you drive: 4, then +2, then ×3 is 18.</li>
 <li>Numbers stay whole and above zero, so a 7 can’t cross ÷2.</li>
+<li>A flag means the car hit the target. You win when every car has one.</li>
 <li>Every tile gets used once. There is only one solution, so a car can hit the target and still be on the wrong route. If it leaves another car stuck, reroute it.</li>
 <li>A new daily puzzle arrives at midnight Eastern. Monday and Tuesday are easy, Wednesday to Friday are medium, and weekends are hard.</li></ul></details>
 </main>
@@ -123,6 +125,8 @@ function load(m,fresh){mode=m;store.set('mode',m);cancelAnimationFrame(driving);
  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
 
 function car(i,x,y,a=0){const c=COL[i];return `<g transform="translate(${x} ${y}) rotate(${a})"><g fill="#17131a"><rect x="-31" y="-27" width="9" height="17" rx="3"/><rect x="22" y="-27" width="9" height="17" rx="3"/><rect x="-31" y="13" width="9" height="17" rx="3"/><rect x="22" y="13" width="9" height="17" rx="3"/></g><rect x="-27" y="-37" width="54" height="74" rx="15" fill="${c}"/><path d="M-19-18Q0-29 19-18L16-9H-16Z" fill="#cfeaf5"/><path d="M-16 26H16L18 31Q0 36-18 31Z" fill="#cfeaf5"/><rect x="-21" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/><rect x="12" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/></g>`}
+const flag=(x,y,k=1)=>{let q='';for(let i=0;i<12;i++)q+=`<rect x="${3+i%4*6}" y="${(i/4|0)*6}" width="6.2" height="6.2" fill="${(i%4+(i/4|0))%2?'#fff':'#1f1a17'}"/>`;
+ return `<g transform="translate(${x} ${y}) scale(${k})"><g class="wave">${q}<rect x="3" width="24" height="18" fill="none" stroke="#1f1a17" stroke-width="1.5"/></g><rect y="-2" width="3.5" height="28" rx="1.5" fill="#1f1a17"/></g>`};
 const xy=c=>[50+(c%P.n)*100,50+(c/P.n|0)*100];
 const line=p=>'M'+p.map(c=>xy(c).join(' ')).join('L');
 function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*100+20}`);let s='';
@@ -133,11 +137,12 @@ function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*10
   s+=`<text x="${x}" y="${y+13}" font-size="36" fill="${o<0?'var(--op)':'#fff'}"${o<0?'':` stroke="${COL[o]}" stroke-width="9" paint-order="stroke"`}>${t.o}${t.n}</text>`}
  P.cars.forEach((k,i)=>{const[x,y]=xy(k.at),m=k.moves,l=left(i);s+=`<g id="c${i}">${car(i,x,y-6)}<text x="${x}" y="${y+13}" font-size="31" fill="#fff">${k.v}</text></g>`;
   if(G.won)return;s+=`<rect x="${x-m*6-4}" y="${y+31}" width="${m*12+8}" height="16" rx="8" fill="#fff8e8"/>`;for(let d=0;d<m;d++)s+=`<circle cx="${x+(d-(m-1)/2)*12}" cy="${y+39}" r="4" fill="${d<l?COL[i]:'none'}" stroke="${COL[i]}" stroke-width="2"/>`});
- G.paths.forEach((p,i)=>{if(p.length<2||G.won)return;const[x,y]=xy(p[p.length-1]),v=total(i),g=good(i),t=String(v),w=24+t.length*14;
-  s+=`<rect x="${x+48-w}" y="${y-50}" width="${w}" height="32" rx="16" fill="${g?'#ffe27a':'#1f1a17'}" stroke="#fff8e8" stroke-width="3"/><text x="${x+48-w/2}" y="${y-26}" font-size="22" fill="${g?'#1f1a17':'#fff'}">${t}</text>`});
+ G.paths.forEach((p,i)=>{if(p.length<2||G.won)return;const[x,y]=xy(p[p.length-1]),v=total(i),g=good(i),t=String(v),w=24+t.length*14+(g?32:0);
+  s+=`<rect x="${x+48-w}" y="${y-50}" width="${w}" height="32" rx="16" fill="${g?'#ffe27a':'#1f1a17'}" stroke="#fff8e8" stroke-width="3"/><text x="${x+48-w/2+(g?15:0)}" y="${y-26}" font-size="22" fill="${g?'#1f1a17':'#fff'}">${t}</text>`;if(g)s+=flag(x+60-w,y-46,.9)});
+ if(G.won)G.paths.forEach(p=>{const[x,y]=xy(p.at(-1));s+=`<circle cx="${x+30}" cy="${y-30}" r="20" fill="#ffe27a" stroke="#fff8e8" stroke-width="3"/>`+flag(x+18,y-41,.9)});
  if(!G.won)P.cars.forEach((k,i)=>{if(G.paths[i].length>1||!boxed(i))return;const[x,y]=xy(k.at);s+=`<rect x="${x-39}" y="${y-50}" width="78" height="32" rx="16" fill="#ff6a13" stroke="#fff8e8" stroke-width="3"/><text x="${x}" y="${y-27}" font-size="21" fill="#1f1a17">stuck</text>`});
  if(keyOn){const[x,y]=xy(cursor);s+=`<rect x="${x-47}" y="${y-47}" width="94" height="94" rx="14" fill="none" stroke="${held<0?'#1f6fd6':'#ff6a13'}" stroke-width="7"/>`}
- B.innerHTML=s;status()}
+ B.innerHTML=s;B.classList.toggle('won',G.won);status()}
 // The shareable result: one row per car, in the order they got home, with a bulb for each hinted tile
 const SQ=['🟥','🟦','🟪','🟩','🟧','🟫','⬜'];
 function result(){const k=store.get('streak'),hc=G.hc||[],d=mode==='daily',n=+G.seed.slice(6);
