@@ -130,10 +130,16 @@ const owner=c=>G.paths.findIndex(p=>p.includes(c));
 // G.order lists the cars that are home, in the order they got there. A car that leaves loses its place
 const save=()=>{const o=(G.order||[]).filter(good);G.paths.forEach((_,i)=>{if(good(i)&&!o.includes(i))o.push(i)});G.order=o;store.set('game.'+mode,G)};
 
-function load(m,fresh,go){mode=m;store.set('mode',m);cancelAnimationFrame(driving);
- const want=m==='daily'?'daily-'+day():null;let g=store.get('game.'+m);
+// A link ending in #hard-abc123 opens that exact extra puzzle. It is kept apart from the player's own games
+const linked=()=>(/^#((easy|medium|hard)-[a-z0-9]{1,24})$/.exec(location.hash)||[])[1];
+function open(){const s=linked(),own=s&&s.split('-')[0];
+ if(s)store.get('game.'+own)?.seed===s?load(own):load('shared',false,false,s);
+ else load(SIZES[store.get('mode')]?store.get('mode'):'daily')}
+function load(m,fresh,go,link){if(linked()&&(!link&&store.get('game.'+m)?.seed!==linked()||fresh))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ mode=m;store.set('mode',m);cancelAnimationFrame(driving);
+ const want=m==='daily'?'daily-'+day():link||null;let g=store.get('game.'+m);
  if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,time:0,hints:0,won:false};
- const num=+g.seed.slice(6);level=want?WEEK[dow(num)]:m;P=make(level,hash(g.seed));$('kind').textContent=want?`${DAYS[dow(num)]}’s puzzle is ${level}.`:'';N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
+ const num=+g.seed.slice(6);level=m==='daily'?WEEK[dow(num)]:link?link.split('-')[0]:m;P=make(level,hash(g.seed));$('kind').textContent=m==='daily'?`${DAYS[dow(num)]}’s puzzle is ${level}.`:link?`A friend’s extra level (${level}), not today’s daily.`:`Extra level (${level}), not today’s daily.`;N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
  G=g;G.started=!!(go||g.started||g.won||g.time||g.paths.some(p=>p.length>1));hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
  $('target').textContent=P.target;$('goal').textContent=P.target;$('signT').textContent='Target number '+P.target;
  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
@@ -163,7 +169,7 @@ function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*10
 const SQ=['🟥','🟦','🟪','🟩','🟧','🟫','⬜'];
 function result(){const k=store.get('streak'),hc=G.hc||[],d=mode==='daily',n=+G.seed.slice(6);
  const rows=G.order.map(i=>G.paths[i].slice(1).map(c=>hc.includes(c)?'💡':SQ[i]).join(''));
- return [`🚧 Detour ${d?'#'+n+' ':''}· ${level[0].toUpperCase()+level.slice(1)}`,`🎯 ${P.target} in ${fmt(G.time)}`,'',...rows,'',G.hints?`💡 ${G.hints} ${G.hints===1?'hint':'hints'}`:'🏁 No hints',...(d&&k&&k.last===n&&k.n>1?[`🔥 ${k.n}-day streak`]:[])].join('\n')}
+ return [`🚧 Detour ${d?'Daily #'+n:'Extra Level'} · ${level[0].toUpperCase()+level.slice(1)}`,`🎯 ${P.target} in ${fmt(G.time)}`,'',...rows,'',G.hints?`💡 ${G.hints} ${G.hints===1?'hint':'hints'}`:'🏁 No hints',...(d&&k&&k.last===n&&k.n>1?[`🔥 ${k.n}-day streak`]:[])].join('\n')}
 function status(){let t=msg;
  if(!G.started)t='The clock starts when you press Play.';
  else if(!t&&G.won)t='All '+P.cars.length+' cars reached '+P.target+'.';
@@ -240,10 +246,11 @@ $('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();s
  G.hints++;msg='';commit(b);save();draw();check()};
 $('modes').onclick=e=>{const m=e.target.dataset.m;if(m)load(m,m!=='daily'&&(m===mode||store.get('game.'+m)?.won))};
 $('more').onclick=()=>mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);
-$('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?'\n'+location.href.split('#')[0]:'');
+$('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
  try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch{$('say').textContent=t}setTimeout(()=>$('share').textContent='Copy result',1800)};
 setInterval(()=>{if(G.started&&!G.won&&!document.hidden){G.time++;$('time').textContent=fmt(G.time);save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='daily'&&G.seed!=='daily-'+day()&&(G.won||G.paths.every(p=>p.length<2)))load('daily')});
-load(SIZES[store.get('mode')]?store.get('mode'):'daily');
+window.addEventListener('hashchange',()=>{if(linked()&&linked()!==G.seed)open()});
+open();
 }
 </script></body></html>
