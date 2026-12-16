@@ -59,7 +59,7 @@ summary::after{content:"+";margin-left:10px}details[open] summary::after{content
 <li>Each dot under a car is one move. Four dots means it crosses exactly four tiles and finishes on the target.</li>
 <li>Do the math in the order you drive: 4, then +2, then ×3 is 18.</li>
 <li>Numbers stay whole and above zero, so a 7 can’t cross ÷2.</li>
-<li>Every tile gets used once. There is only one solution.</li>
+<li>Every tile gets used once. There is only one solution, so a car can hit the target and still be on the wrong route. If it leaves another car stuck, reroute it.</li>
 <li>A new daily puzzle arrives at midnight Eastern. Monday and Tuesday are easy, Wednesday to Friday are medium, and weekends are hard.</li></ul></details>
 </main>
 <script>
@@ -107,6 +107,8 @@ let mode,level,P,G,N,active=-1,cursor=0,keyOn=false,held=-1,drag=null,hist=[],ms
 const fmt=s=>(s/60|0)+':'+String(s%60).padStart(2,'0');
 const total=i=>G.paths[i].slice(1).reduce((v,c)=>apply(v,P.tiles[c]),P.cars[i].v);
 const left=i=>P.cars[i].moves+1-G.paths[i].length;
+// A car with moves left but no open tile beside it
+const boxed=i=>left(i)>0&&!N[G.paths[i].at(-1)].some(c=>P.tiles[c]&&owner(c)<0);
 const good=i=>!left(i)&&total(i)===P.target;
 const owner=c=>G.paths.findIndex(p=>p.includes(c));
 // G.order lists the cars that are home, in the order they got there. A car that leaves loses its place
@@ -133,6 +135,7 @@ function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*10
   if(G.won)return;s+=`<rect x="${x-m*6-4}" y="${y+31}" width="${m*12+8}" height="16" rx="8" fill="#fff8e8"/>`;for(let d=0;d<m;d++)s+=`<circle cx="${x+(d-(m-1)/2)*12}" cy="${y+39}" r="4" fill="${d<l?COL[i]:'none'}" stroke="${COL[i]}" stroke-width="2"/>`});
  G.paths.forEach((p,i)=>{if(p.length<2||G.won)return;const[x,y]=xy(p[p.length-1]),v=total(i),g=good(i),t=String(v),w=24+t.length*14;
   s+=`<rect x="${x+48-w}" y="${y-50}" width="${w}" height="32" rx="16" fill="${g?'#ffe27a':'#1f1a17'}" stroke="#fff8e8" stroke-width="3"/><text x="${x+48-w/2}" y="${y-26}" font-size="22" fill="${g?'#1f1a17':'#fff'}">${t}</text>`});
+ if(!G.won)P.cars.forEach((k,i)=>{if(G.paths[i].length>1||!boxed(i))return;const[x,y]=xy(k.at);s+=`<rect x="${x-39}" y="${y-50}" width="78" height="32" rx="16" fill="#ff6a13" stroke="#fff8e8" stroke-width="3"/><text x="${x}" y="${y-27}" font-size="21" fill="#1f1a17">stuck</text>`});
  if(keyOn){const[x,y]=xy(cursor);s+=`<rect x="${x-47}" y="${y-47}" width="94" height="94" rx="14" fill="none" stroke="${held<0?'#1f6fd6':'#ff6a13'}" stroke-width="7"/>`}
  B.innerHTML=s;status()}
 // The shareable result: one row per car, in the order they got home, with a bulb for each hinted tile
@@ -143,8 +146,9 @@ function result(){const k=store.get('streak'),hc=G.hc||[],d=mode==='daily',n=+G.
 function status(){let t=msg;
  if(!t&&G.won)t='All '+P.cars.length+' cars reached '+P.target+'.';
  else if(!t&&active>=0&&G.paths[active].length>1){const i=active,l=left(i),v=total(i);t=[P.cars[i].v,...G.paths[i].slice(1).map(c=>P.tiles[c].o+P.tiles[c].n)].join(' ')+' = '+v;
-  t+=good(i)?'. That car is home.':l?`. ${l} ${l===1?'move':'moves'} left.`:`. Out of moves, and it needs ${P.target}.`}
+  t+=good(i)?'. That hits the target.':l?`. ${l} ${l===1?'move':'moves'} left.`:`. Out of moves, and it needs ${P.target}.`}
  else if(!t)t='Drag a car to start its route.';
+ if(!G.won&&!msg){const b=P.cars.map((_,i)=>i).filter(i=>i!==active&&boxed(i));if(b.length)t+=b.length>1?` ${b.length} cars are now boxed in.`:` But the ${P.cars[b[0]].v} car is now boxed in.`}
  $('say').textContent=t;$('time').textContent=fmt(G.time);$('win').hidden=!G.won;
  $('undo').disabled=!hist.length||G.won;$('reset').disabled=G.won||G.paths.every(p=>p.length<2);cool();
  if(G.won)$('stats').textContent=result()}
@@ -154,7 +158,7 @@ const WAIT=10;let hintAt=store.get('hintAt')||0;
 function cool(){const w=Math.min(WAIT,Math.ceil(WAIT-(Date.now()-hintAt)/1000)),b=$('hint'),t=w>0&&!G.won?'Hint in '+w:'Hint';b.disabled=G.won||w>0;if(b.textContent!==t)b.textContent=t}
 setInterval(()=>cool(),250);
 const snap=()=>JSON.stringify(G.paths);
-const commit=b=>{if(b!==snap()){hist.push(b);save()}};
+const commit=b=>{if(b!==snap()){hist.push(b);save();status()}};
 // Try to drive car i onto cell c. Returns true if the route changed.
 function step(i,c){const p=G.paths[i],tail=p[p.length-1];msg='';
  if(c===tail)return false;if(c===p[p.length-2]){p.pop();return true}
