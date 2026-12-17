@@ -26,6 +26,7 @@ button{font:700 16px/1 Overpass,"Trebuchet MS",sans-serif;min-height:44px;paddin
 button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
 button{touch-action:manipulation}button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid #1f6fd6;outline-offset:3px}
+footer{padding:0 16px 28px;text-align:center;font-size:14px;opacity:.8}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
@@ -77,6 +78,7 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 <li>Every tile gets used once. There is only one solution, so a car can hit the target and still be on the wrong route. If it leaves another car stuck, reroute it.</li>
 <li>A new daily puzzle arrives at midnight Eastern. Monday and Tuesday are easy, Wednesday to Friday are medium, and weekends are hard.</li></ul></section>
 </main>
+<footer>Created by Steven Goldburg</footer>
 <script>
 /*CORE*/
 const SIZES={easy:[4,4],medium:[5,5],hard:[6,7]};
@@ -142,9 +144,9 @@ function arrive(){const a=/^#streak-(\d{1,5})-(\d{1,5})(?:-([a-z]+-[a-z0-9]+))?$
 const linked=()=>(/^#((easy|medium|hard)-[a-z0-9]{1,24})$/.exec(location.hash)||[])[1];
 function open(){const s=linked(),own=s&&s.split('-')[0];
  if(s)store.get('game.'+own)?.seed===s?load(own):load('shared',false,s);
- else load(SIZES[store.get('mode')]?store.get('mode'):'daily')}
+ else load('daily')}
 function load(m,fresh,link){if(linked()&&(!link&&store.get('game.'+m)?.seed!==linked()||fresh))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- mode=m;store.set('mode',m);cancelAnimationFrame(driving);
+ mode=m;cancelAnimationFrame(driving);
  const want=m==='daily'?'daily-'+day():link||null;let g=store.get('game.'+m);
  if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,moves:0,hints:0,won:false};
  const num=+g.seed.slice(6);level=m==='daily'?WEEK[dow(num)]:link?link.split('-')[0]:m;P=make(level,hash(g.seed));$('kind').textContent=m==='daily'?num===1?'Puzzle #0 is for practice. Day 1 is tomorrow.':`${DAYS[dow(num)]}’s puzzle is ${level}.`:link?`A friend’s extra level (${level}), not today’s daily.`:`Extra level (${level}), not today’s daily.`;N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
@@ -267,7 +269,9 @@ document.addEventListener('touchend',e=>{const b=e.target.closest&&e.target.clos
 $('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;top:0;opacity:0;font-size:16px';document.body.append(a);a.select();a.setSelectionRange(0,t.length);try{ok=document.execCommand('copy')}catch{}a.remove()}
  if(ok)$('share').textContent='Copied';else $('say').textContent=t;setTimeout(()=>$('share').textContent='Copy result',1800)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='daily'&&G.seed!=='daily-'+day()&&(G.won||G.paths.every(p=>p.length<2)))load('daily')});
+// Coming back to a tab left open since an earlier day shows the new daily, unless a game is under way
+let seen=day();
+document.addEventListener('visibilitychange',()=>{if(document.hidden||seen===day())return;if(G.won||G.paths.every(p=>p.length<2)){seen=day();load('daily')}});
 window.addEventListener('hashchange',()=>{if(linked()&&linked()!==G.seed)open()});
 arrive();open();moved();
 }
