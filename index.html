@@ -50,17 +50,16 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 #board{display:block;width:100%;background:var(--lot);border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 #board *{pointer-events:none}#board text{font-family:Overpass,"Trebuchet MS",sans-serif;font-weight:900;text-anchor:middle;pointer-events:none}
 @keyframes wave{50%{transform:skewY(-9deg) scaleX(.9)}}.won .wave{animation:wave .7s ease-in-out 6}
-.lot{position:relative}#play{position:absolute;inset:0;margin:auto;width:180px;height:76px;border-radius:18px;border:4px solid #1f1a17;background:#ff6a13;color:#1f1a17;font-size:34px;font-weight:900;padding-top:8px;box-shadow:0 6px 0 #1f1a17}#play:active{transform:translateY(4px);box-shadow:0 2px 0 #1f1a17}#play[hidden]{display:none}
 #say{min-height:56px;padding:10px 2px 6px;font-weight:700;font-size:18px;line-height:1.25}
-.tools{align-items:center}.tools button{padding-inline:11px}#hint{min-width:102px;font-variant-numeric:tabular-nums}#time{margin-left:auto;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums}
-#win{background:var(--pop);border-radius:14px;padding:16px;margin-bottom:12px}#win .row{margin:12px 0 16px}#win p:last-child{margin-bottom:0}#win h2{font-size:26px;font-weight:900;line-height:1.1}#win .note{font-weight:500;font-size:15px;margin-top:-6px}#win p{margin:10px 0 14px;white-space:pre-line;font-weight:700;line-height:1.35}
+.tools{align-items:center}.tools button{padding-inline:11px}#hint{min-width:102px;font-variant-numeric:tabular-nums}#moves:empty{display:none}#moves::before{content:'Moves';display:block;font-size:14px;font-weight:700}#moves{margin-left:auto;text-align:center;line-height:1.1;min-width:44px;font-weight:900;font-size:24px;font-variant-numeric:tabular-nums}
+#win{background:var(--pop);border-radius:14px;padding:16px;margin-bottom:12px}#win .row{margin:12px 0 16px}#win p:last-child{margin-bottom:0}#win.perfect{background:#ffe27a;color:#1f1a17;border:4px solid #ff6a13}#win.perfect button{border-color:#1f1a17;color:#1f1a17}#win.perfect .main{background:#1f1a17;color:#ffe27a}#win.perfect h2{font-size:32px}#win h2{font-size:26px;font-weight:900;line-height:1.1}#win .note{font-weight:500;font-size:15px;margin-top:-6px}#win p{margin:10px 0 14px;white-space:pre-line;font-weight:700;line-height:1.35}
 </style>
 <section class="play" aria-label="Puzzle">
 <div class="bar"><i style="left:12%"></i><i style="right:12%"></i></div>
-<div class="lot"><svg id="board" tabindex="0" role="application" aria-label="Puzzle board. Arrow keys move the cursor. Press Enter on a car to pick it up, arrows to drive it, Enter to let go." aria-describedby="say"></svg><button id="play" hidden>Play</button></div>
+<div class="lot"><svg id="board" tabindex="0" role="application" aria-label="Puzzle board. Arrow keys move the cursor. Press Enter on a car to pick it up, arrows to drive it, Enter to let go." aria-describedby="say"></svg></div>
 <p id="say" aria-live="polite"></p>
-<div id="win" hidden><h2>Everyone made it.</h2><div class="row"><button class="main" id="share">Copy result</button><button id="more">Play another</button></div><p id="stats"></p><p class="note">Cars are in the order you got them home.</p><p id="next"></p></div>
-<div class="row tools"><button id="undo">Undo</button><button id="reset">Reset</button><button id="hint">Hint</button><span id="time">0:00</span></div>
+<div id="win" hidden><h2 id="cheer">Everyone made it.</h2><div class="row"><button class="main" id="share">Copy result</button><button id="more">Play another</button></div><p id="stats"></p><p class="note">Cars are in the order you got them home.</p><p id="next"></p></div>
+<div class="row tools"><button id="undo">Undo</button><button id="reset">Reset</button><button id="hint">Hint</button><span id="moves">0</span></div>
 </section>
 <style>
 .rules ul{margin:6px 0 0;padding-left:20px}.rules li{margin:6px 0}.rules h2{font-weight:900;font-size:19px;margin-top:6px}
@@ -69,11 +68,11 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 </style>
 <nav class="row" aria-label="Choose a puzzle" id="modes"><button data-m="daily">Today</button><button data-m="easy">Easy</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button></nav>
 <section class="rules"><h2>How to play</h2><ul>
-<li>Press Play to see the board and start the clock.</li>
 <li>Drag a car up, down, left or right. Each tile it crosses changes its number.</li>
 <li>Each dot under a car is one move. Four dots means it crosses exactly four tiles and finishes on the target.</li>
 <li>Do the math in the order you drive: 4, then +2, then ×3 is 18.</li>
 <li>Numbers stay whole and above zero, so a 7 can’t cross ÷2.</li>
+<li>Every tile you drive onto adds a move, even if you back up later. Moves beyond the fewest possible are your detours, so think before you drive. Quick slips are free.</li>
 <li>A flag means the car hit the target. You win when every car has one.</li>
 <li>Every tile gets used once. There is only one solution, so a car can hit the target and still be on the wrong route. If it leaves another car stuck, reroute it.</li>
 <li>A new daily puzzle arrives at midnight Eastern. Monday and Tuesday are easy, Wednesday to Friday are medium, and weekends are hard.</li></ul></section>
@@ -136,20 +135,21 @@ const save=()=>{const o=(G.order||[]).filter(good);G.paths.forEach((_,i)=>{if(go
 // The picture only loads once the new site is really up, and a game under way is left alone
 const HOME='https://playdetour.win/';
 function moved(){if(!location.hostname.endsWith('.github.io'))return;const i=new Image();
- i.onload=()=>{if(G.started&&!G.won)return;const k=streak(),l=linked();location.replace(HOME+(k?`#streak-${k.n}-${k.last}${l?'-'+l:''}`:l?'#'+l:''))};i.src=HOME+'icon.png?'+Date.now()}
+ i.onload=()=>{if(!G.won&&G.paths.some(p=>p.length>1))return;const k=streak(),l=linked();location.replace(HOME+(k?`#streak-${k.n}-${k.last}${l?'-'+l:''}`:l?'#'+l:''))};i.src=HOME+'icon.png?'+Date.now()}
 function arrive(){const a=/^#streak-(\d{1,5})-(\d{1,5})(?:-([a-z]+-[a-z0-9]+))?$/.exec(location.hash);if(!a)return;
  const n=+a[1],last=+a[2],k=streak();if(last<=day()&&last>1&&n>0&&(!k||last>k.last||last===k.last&&n>k.n))store.set('streak',{n:Math.min(n,last-1),last});
  try{history.replaceState(null,'',location.pathname+location.search+(a[3]?'#'+a[3]:''))}catch{}}
 const linked=()=>(/^#((easy|medium|hard)-[a-z0-9]{1,24})$/.exec(location.hash)||[])[1];
 function open(){const s=linked(),own=s&&s.split('-')[0];
- if(s)store.get('game.'+own)?.seed===s?load(own):load('shared',false,false,s);
+ if(s)store.get('game.'+own)?.seed===s?load(own):load('shared',false,s);
  else load(SIZES[store.get('mode')]?store.get('mode'):'daily')}
-function load(m,fresh,go,link){if(linked()&&(!link&&store.get('game.'+m)?.seed!==linked()||fresh))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+function load(m,fresh,link){if(linked()&&(!link&&store.get('game.'+m)?.seed!==linked()||fresh))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  mode=m;store.set('mode',m);cancelAnimationFrame(driving);
  const want=m==='daily'?'daily-'+day():link||null;let g=store.get('game.'+m);
- if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,time:0,hints:0,won:false};
+ if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,moves:0,hints:0,won:false};
  const num=+g.seed.slice(6);level=m==='daily'?WEEK[dow(num)]:link?link.split('-')[0]:m;P=make(level,hash(g.seed));$('kind').textContent=m==='daily'?num===1?'Puzzle #0 is for practice. Day 1 is tomorrow.':`${DAYS[dow(num)]}’s puzzle is ${level}.`:link?`A friend’s extra level (${level}), not today’s daily.`:`Extra level (${level}), not today’s daily.`;N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
- G=g;if(G.hc){G.hc=[...new Set(G.hc)];G.hints=G.hc.length}G.started=!!(go||g.started||g.won||g.time||g.paths.some(p=>p.length>1));hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
+ G=g;if(G.hc){G.hc=[...new Set(G.hc)];G.hints=G.hc.length}// games saved while there was a clock: a finished one keeps its time, an open one starts from the tiles in place
+ if(G.moves==null&&!G.won){G.moves=G.paths.reduce((n,p)=>n+p.length-1,0);delete G.time}hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
  $('target').textContent=P.target;$('goal').textContent=P.target;$('signT').textContent='Target number '+P.target;
  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
 
@@ -160,8 +160,6 @@ const xy=c=>[50+(c%P.n)*100,50+(c/P.n|0)*100];
 const line=p=>'M'+p.map(c=>xy(c).join(' ')).join('L');
 function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*100+20}`);let s='';
  for(let c=0;c<n*n;c++){const[x,y]=xy(c);s+=`<rect x="${x-46}" y="${y-46}" width="92" height="92" rx="13" fill="var(--tile)"/>`}
- // Until Play is pressed the page holds only blank tiles, so nobody can plan off the clock
- $('play').hidden=G.started;if(!G.started){B.innerHTML=s;B.classList.remove('won');status();return}
  G.paths.forEach((p,i)=>{if(p.length<2)return;const bad=!left(i)&&!good(i);s+=`<path id="r${i}" d="${line(p)}" fill="none" stroke="${COL[i]}" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"${bad?' opacity=".6"':''}/>`;
   if(good(i))s+=`<path d="${line(p)}" fill="none" stroke="#ffe27a" stroke-width="4" stroke-dasharray="11 13" opacity=".75"/>`});
  for(let c=0;c<n*n;c++){const t=P.tiles[c];if(!t)continue;const[x,y]=xy(c),o=owner(c);
@@ -181,19 +179,18 @@ const SQ=['🟥','🟦','🟪','🟩','🟧','🟫','⬜'];
 function streak(){const k=store.get('streak');return k&&Number.isInteger(k.n)&&Number.isInteger(k.last)&&k.last>1&&k.n>0?{n:Math.min(k.n,k.last-1),last:k.last}:null}
 function result(){const k=streak(),hc=G.hc||[],d=mode==='daily',n=+G.seed.slice(6);
  const rows=G.order.map(i=>G.paths[i].slice(1).map(c=>hc.includes(c)?'💡':SQ[i]).join(''));
- return [`🚧 Detour ${d?'Daily #'+(n-1):'Extra Level'} · ${d&&n===1?'Practice Day':level[0].toUpperCase()+level.slice(1)}`,`🎯 ${P.target} in ${fmt(G.time)}`,'',...rows,'',G.hints?`💡 ${G.hints} ${G.hints===1?'hint':'hints'}`:'🏁 No hints',...(d&&k&&k.last===n&&k.n>1?[`🔥 ${k.n}-day streak`]:[])].join('\n')}
+ return [`🚧 Detour ${d?'Daily #'+(n-1):'Extra Level'} · ${d&&n===1?'Practice Day':level[0].toUpperCase()+level.slice(1)}`,perfect()?`🏆 Perfect route to ${P.target}! 🏆`:`🎯 ${P.target} ${G.moves==null?'in '+fmt(G.time):`with ${detours()} ${detours()===1?'detour':'detours'}`}`,'',...rows,'',G.hints?`💡 ${G.hints} ${G.hints===1?'hint':'hints'}`:'🏁 No hints',...(d&&k&&k.last===n&&k.n>1?[`🔥 ${k.n}-day streak`]:[])].join('\n')}
 // Write only what changed: phones can drop a tap if the button under the finger is rewritten
 function put(id,t){t=String(t);if($(id).textContent!==t)$(id).textContent=t}
 function status(){let t=msg;
- if(!G.started)t='The clock starts when you press Play.';
- else if(!t&&G.won)t='All '+P.cars.length+' cars reached '+P.target+'.';
+ if(!t&&G.won)t='All '+P.cars.length+' cars reached '+P.target+(G.moves==null?'.':G.moves<=least()?` in ${least()} moves, the fewest possible.`:` in ${G.moves} moves. The fewest possible is ${least()}.`);
  else if(!t&&active>=0&&G.paths[active].length>1){const i=active,l=left(i),v=total(i);t=[P.cars[i].v,...G.paths[i].slice(1).map(c=>P.tiles[c].o+P.tiles[c].n)].join(' ')+' = '+v;
   t+=good(i)?'. That hits the target.':l?`. ${l} ${l===1?'move':'moves'} left.`:`. Out of moves, and it needs ${P.target}.`}
  else if(!t)t='Drag a car to start its route.';
- if(G.started&&!G.won&&!msg){const b=P.cars.map((_,i)=>i).filter(i=>i!==active&&boxed(i));if(b.length)t+=b.length>1?` ${b.length} cars are now boxed in.`:` But the ${P.cars[b[0]].v} car is now boxed in.`}
- put('say',t);put('time',fmt(G.time));$('win').hidden=!G.won;daily();
+ if(!G.won&&!msg){const b=P.cars.map((_,i)=>i).filter(i=>i!==active&&boxed(i));if(b.length)t+=b.length>1?` ${b.length} cars are now boxed in.`:` But the ${P.cars[b[0]].v} car is now boxed in.`}
+ put('say',t);put('moves',G.moves==null?'':G.moves);$('win').hidden=!G.won;daily();
  $('undo').disabled=!hist.length||G.won;$('reset').disabled=G.won||G.paths.every(p=>p.length<2);cool();
- if(G.won)put('stats',result())}
+ $('win').classList.toggle('perfect',perfect());if(G.won){put('cheer',perfect()?'🏆 Perfect route!':'Everyone made it.');put('stats',result())}}
 
 // Time left until midnight Eastern, allowing for the two clock-change days
 const HMS=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',hour:'numeric',minute:'numeric',second:'numeric'});
@@ -206,13 +203,15 @@ function daily(){const k=streak(),today=day(),on=k&&k.n>0&&k.last>=today-1;put('
 setInterval(()=>daily(),5000);
 // Hints recharge for 10 seconds, even across a reload or a new puzzle
 const WAIT=10;let hintAt=store.get('hintAt')||0;
-function cool(){const w=Math.min(WAIT,Math.ceil(WAIT-(Date.now()-hintAt)/1000)),b=$('hint'),t=w>0&&!G.won?'Hint in '+w:'Hint';b.disabled=G.won||!G.started||w>0;if(b.textContent!==t)b.textContent=t}
+function cool(){const w=Math.min(WAIT,Math.ceil(WAIT-(Date.now()-hintAt)/1000)),b=$('hint'),t=w>0&&!G.won?'Hint in '+w:'Hint';b.disabled=G.won||w>0;if(b.textContent!==t)b.textContent=t}
 setInterval(()=>cool(),250);
 const snap=()=>JSON.stringify(G.paths);
 const commit=b=>{if(b!==snap()){hist.push(b);save();status()}};
+// Every tile driven onto is a move. Backing off one within SLIP ms is a slip of the finger and is free
+const SLIP=250,least=()=>P.cars.reduce((n,c)=>n+c.moves,0),detours=()=>Math.max(0,G.moves-least()),perfect=()=>G.won&&G.moves!=null&&!detours()&&!G.hints;let onto={};
 // Try to drive car i onto cell c. Returns true if the route changed.
 function step(i,c){const p=G.paths[i],tail=p[p.length-1];msg='';
- if(c===tail)return false;if(c===p[p.length-2]){p.pop();return true}
+ if(c===tail)return false;if(c===p[p.length-2]){p.pop();if(performance.now()-onto[tail]<SLIP)G.moves--;delete onto[tail];return true}
  if(!N[tail].includes(c))return false;
  if(p.includes(c))return false;
  if(!P.tiles[c]){msg='Another car is parked there.';return false}
@@ -220,7 +219,7 @@ function step(i,c){const p=G.paths[i],tail=p[p.length-1];msg='';
  if(!left(i)){msg=good(i)?'':'No moves left. Back up to try another way.';return false}
  const v=total(i),w=apply(v,P.tiles[c]);
  if(w===null){const t=P.tiles[c];msg=t.o==='÷'?`${v} doesn’t divide evenly by ${t.n}.`:t.o==='−'?`${v} − ${t.n} would drop below 1.`:'That number gets too big.';return false}
- p.push(c);return true}
+ p.push(c);G.moves++;onto[c]=performance.now();return true}
 function check(){if(G.won||!P.cars.every((_,i)=>good(i)))return;G.won=true;msg='';held=-1;keyOn=false;
  if(mode==='daily'){const d=+G.seed.slice(6),k=streak()||{n:0,last:0};if(d>1&&d>k.last)store.set('streak',{n:k.last===d-1?k.n+1:1,last:d})}
  save();draw();parade()}
@@ -232,7 +231,7 @@ function parade(){if(calm.matches)return;const t0=performance.now();
 
 function cell(x,y,strict){const r=B.getBoundingClientRect(),w=P.n*100+20,px=(x-r.left)/r.width*w-10,py=(y-r.top)/r.height*w-10,c=Math.floor(px/100),q=Math.floor(py/100);
  if(c<0||q<0||c>=P.n||q>=P.n)return-1;if(strict&&(Math.abs(px-c*100-50)>40||Math.abs(py-q*100-50)>40))return-1;return q*P.n+c}
-B.addEventListener('pointerdown',e=>{if(!G.started||G.won||drag||e.button)return;keyOn=false;held=-1;const c=cell(e.clientX,e.clientY);if(c<0)return;const before=snap(),o=owner(c);msg='';
+B.addEventListener('pointerdown',e=>{if(G.won||drag||e.button)return;keyOn=false;held=-1;const c=cell(e.clientX,e.clientY);if(c<0)return;const before=snap(),o=owner(c);msg='';
  if(o>=0){active=o;const p=G.paths[o];p.length=p.indexOf(c)+1}
  else if(active<0||!N[G.paths[active].at(-1)].includes(c)){msg='Routes start from a car.';draw();return}
  else step(active,c);
@@ -240,15 +239,14 @@ B.addEventListener('pointerdown',e=>{if(!G.started||G.won||drag||e.button)return
 B.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,k=Math.max(1,Math.ceil(Math.hypot(dx,dy)/8));let ch=false,m=msg;
  for(let i=1;i<=k;i++){const c=cell(drag.x+dx*i/k,drag.y+dy*i/k,true);if(c>=0&&step(active,c))ch=true}
  drag.x=e.clientX;drag.y=e.clientY;if(ch)draw();else if(m!==msg)status()});
-const drop=e=>{if(!drag||e.pointerId!==drag.id)return;commit(drag.before);drag=null;check()};
+const drop=e=>{if(!drag||e.pointerId!==drag.id)return;commit(drag.before);drag=null;save();check()};
 B.addEventListener('pointerup',drop);B.addEventListener('pointercancel',drop);
-B.addEventListener('keydown',e=>{if(!G.started||G.won)return;const n=P.n,d={ArrowUp:-n,ArrowDown:n,ArrowLeft:-1,ArrowRight:1}[e.key];
+B.addEventListener('keydown',e=>{if(G.won)return;const n=P.n,d={ArrowUp:-n,ArrowDown:n,ArrowLeft:-1,ArrowRight:1}[e.key];
  if(d){e.preventDefault();keyOn=true;const c=cursor+d;if(!N[cursor].includes(c)){draw();return}
   if(held>=0){const b=snap();step(held,c);cursor=G.paths[held].at(-1);commit(b)}else{cursor=c;msg=''}draw();check()}
  else if(e.key==='Enter'||e.key===' '){e.preventDefault();keyOn=true;msg='';if(held>=0)held=-1;else{const o=owner(cursor);if(o<0)msg='Routes start from a car.';else{const b=snap(),p=G.paths[o];p.length=p.indexOf(cursor)+1;held=active=o;commit(b);msg='Car picked up. Use the arrow keys to drive.'}}draw()}
  else if(e.key==='Escape'){held=-1;draw()}});
 B.addEventListener('blur',()=>{held=-1;if(keyOn){keyOn=false;if(!G.won)draw()}});
-$('play').onclick=()=>{G.started=true;save();draw();B.focus({preventScroll:true})};
 $('undo').onclick=()=>{if(hist.length){G.paths=JSON.parse(hist.pop());msg='';active=-1;save();draw()}};
 $('reset').onclick=()=>{const b=snap();G.paths=P.cars.map(c=>[c.at]);msg='';active=-1;commit(b);draw()};
 $('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();store.set('hintAt',hintAt);const b=snap();
@@ -256,11 +254,11 @@ $('hint').onclick=()=>{if(Date.now()-hintAt<WAIT*1000)return;hintAt=Date.now();s
  const order=P.cars.map((_,i)=>i).sort((x,y)=>(y===active)-(x===active)||P.cars[x].moves-P.cars[y].moves);
  for(const i of order){const s=P.sol[i],p=G.paths[i];let k=0;while(k<p.length&&p[k]===s[k])k++;if(k===s.length)continue;
   const o=owner(s[k]);if(o>=0&&o!==i){const q=G.paths[o];q.length=q.indexOf(s[k])}
-  G.paths[i]=s.slice(0,k+1);active=i;G.hc=G.hc||[];if(!G.hc.includes(s[k]))G.hc.push(s[k]);break}
+  G.paths[i]=s.slice(0,k+1);G.moves++;active=i;G.hc=G.hc||[];if(!G.hc.includes(s[k]))G.hc.push(s[k]);break}
  G.hints=G.hc.length; // being shown the same tile again doesn't count twice
 msg='';commit(b);save();draw();check()};
 $('modes').onclick=e=>{const m=e.target.dataset.m;if(m)load(m,m!=='daily'&&(m===mode||store.get('game.'+m)?.won))};
-const another=()=>{mode==='daily'&&G.seed!=='daily-'+day()?load('daily',false,true):load(level,true,true);if(B.getBoundingClientRect().top<0)document.querySelector('.play').scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'})};
+const another=()=>{mode==='daily'&&G.seed!=='daily-'+day()?load('daily'):load(level,true);if(B.getBoundingClientRect().top<0)document.querySelector('.play').scrollIntoView({block:'start',behavior:calm.matches?'auto':'smooth'})};
 $('more').onclick=another;
 // Every button acts on the touch itself, since iPhones sometimes hold back the first click.
 // A scroll can't be cancelled, so it is ignored
@@ -269,7 +267,6 @@ document.addEventListener('touchend',e=>{const b=e.target.closest&&e.target.clos
 $('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;top:0;opacity:0;font-size:16px';document.body.append(a);a.select();a.setSelectionRange(0,t.length);try{ok=document.execCommand('copy')}catch{}a.remove()}
  if(ok)$('share').textContent='Copied';else $('say').textContent=t;setTimeout(()=>$('share').textContent='Copy result',1800)};
-setInterval(()=>{if(G.started&&!G.won&&!document.hidden){G.time++;$('time').textContent=fmt(G.time);save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='daily'&&G.seed!=='daily-'+day()&&(G.won||G.paths.every(p=>p.length<2)))load('daily')});
 window.addEventListener('hashchange',()=>{if(linked()&&linked()!==G.seed)open()});
 arrive();open();moved();
