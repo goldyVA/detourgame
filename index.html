@@ -65,9 +65,11 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 <style>
 .rules ul{margin:6px 0 0;padding-left:20px}.rules li{margin:6px 0}.rules h2{font-weight:900;font-size:19px;margin-top:6px}
 #streak{display:inline-block;margin-top:8px;padding:5px 13px 3px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:900}
-#modes button{padding-inline:13px}
+#modes{align-items:center}#modes span{width:100%;margin:6px 0 -2px;font-weight:700}#modes button{padding-inline:13px;flex:1}
+#modes [data-m=daily]{flex:0 0 100%;min-height:56px;font-size:21px;font-weight:900;background:var(--sign);color:#1f1a17;border:3px solid #1f1a17;box-shadow:0 5px 0 #1f1a17;margin-bottom:5px}
+#modes [data-m=daily][aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff8e8}
 </style>
-<nav class="row" aria-label="Choose a puzzle" id="modes"><button data-m="daily">Today</button><button data-m="easy">Easy</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button></nav>
+<nav class="row" aria-label="Choose a puzzle" id="modes"><button data-m="daily">Today’s puzzle</button><span>Extra levels</span><button data-m="easy">Easy</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button></nav>
 <section class="rules"><h2>How to play</h2><ul>
 <li>Drag a car up, down, left or right. Each tile it crosses changes its number.</li>
 <li>Each dot under a car is one move. Four dots means it crosses exactly four tiles and finishes on the target.</li>
@@ -153,7 +155,7 @@ function load(m,fresh,link){if(linked()&&(!link&&store.get('game.'+m)?.seed!==li
  G=g;if(G.hc){G.hc=[...new Set(G.hc)];G.hints=G.hc.length}// games saved while there was a clock: a finished one keeps its time, an open one starts from the tiles in place
  if(G.moves==null&&!G.won){G.moves=G.paths.reduce((n,p)=>n+p.length-1,0);delete G.time}hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
  $('target').textContent=P.target;$('goal').textContent=P.target;$('signT').textContent='Target number '+P.target;
- for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
+ for(const b of $('modes').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.m===m);draw()}
 
 function car(i,x,y,a=0){const c=COL[i];return `<g transform="translate(${x} ${y}) rotate(${a})"><g fill="#17131a"><rect x="-31" y="-27" width="9" height="17" rx="3"/><rect x="22" y="-27" width="9" height="17" rx="3"/><rect x="-31" y="13" width="9" height="17" rx="3"/><rect x="22" y="13" width="9" height="17" rx="3"/></g><rect x="-27" y="-37" width="54" height="74" rx="15" fill="${c}"/><path d="M-19-18Q0-29 19-18L16-9H-16Z" fill="#cfeaf5"/><path d="M-16 26H16L18 31Q0 36-18 31Z" fill="#cfeaf5"/><rect x="-21" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/><rect x="12" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/></g>`}
 const flag=(x,y,k=1)=>{let q='';for(let i=0;i<12;i++)q+=`<rect x="${3+i%4*6}" y="${(i/4|0)*6}" width="6.2" height="6.2" fill="${(i%4+(i/4|0))%2?'#fff':'#1f1a17'}"/>`;
