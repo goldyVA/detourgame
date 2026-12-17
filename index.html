@@ -72,9 +72,9 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 <nav class="row" aria-label="Choose a puzzle" id="modes"><button data-m="daily">Today’s puzzle</button><span>Extra levels</span><button data-m="easy">Easy</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button><span>For kids</span><button data-m="kids">First grade</button></nav>
 <section class="rules"><h2>How to play</h2><ul id="kidrules" hidden>
 <li>Drag each car. <b>+</b> adds and <b>−</b> takes away.</li>
-<li>One dot means one move. Two dots means two moves.</li>
+<li>Every car makes two moves.</li>
 <li>Make every car get to the number on the orange sign.</li>
-<li>Use every box one time.</li>
+<li>Use every box one time. Drive around the cone.</li>
 <li>If a car gets stuck, try a different way. That’s okay!</li></ul><ul id="rules">
 <li>Drag a car up, down, left or right. Each tile it crosses changes its number.</li>
 <li>Each dot under a car is one move. Four dots means it crosses exactly four tiles and finishes on the target.</li>
@@ -88,7 +88,7 @@ main{max-width:1060px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px 4
 <footer>Created by Steven Goldburg</footer>
 <script>
 /*CORE*/
-const SIZES={kids:[4,6],easy:[4,4],medium:[5,5],hard:[6,7]};
+const SIZES={kids:[4,5],easy:[4,4],medium:[5,5],hard:[6,7]};
 // Daily difficulty by weekday, Sunday first. Day 1 of the count below was a Wednesday
 const WEEK=['hard','easy','easy','medium','medium','medium','hard'],DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const dow=n=>((n+2)%7+7)%7;
@@ -100,15 +100,19 @@ function near(n){return Array.from({length:n*n},(_,i)=>{const r=i/n|0,c=i%n,a=[]
 function routes(p,cap){const N=near(p.n),taken=new Set(p.cars.map(c=>c.at));
  return p.cars.map(car=>{const out=[],path=[car.at];
   (function go(v){if(path.length===car.moves+1){if(v===p.target)out.push(path.slice());return}
-   for(const j of N[path[path.length-1]]){if(taken.has(j)||path.includes(j))continue;const w=apply(v,p.tiles[j]);if(w===null)continue;path.push(j);go(w);path.pop()}})(car.v);return out})}
+   for(const j of N[path[path.length-1]]){if(taken.has(j)||!p.tiles[j]||path.includes(j))continue;const w=apply(v,p.tiles[j]);if(w===null)continue;path.push(j);go(w);path.pop()}})(car.v);return out})}
 function count(p,max=2){const R=routes(p).sort((a,b)=>a.length-b.length),used=new Uint8Array(p.n*p.n);let k=0;
  (function go(i){if(i===R.length){k++;return}
   for(const r of R[i]){if(r.some(x=>used[x]))continue;for(const x of r)used[x]=1;go(i+1);for(const x of r)used[x]=0;if(k>=max)return}})(0);return k}
 function ham(n,R){const N=near(n);let p=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)p.push(r*n+(r%2?n-1-c:c));
  for(let k=0;k<n*n*12;k++){if(R()<.5)p.reverse();const a=N[p[0]],x=a[R()*a.length|0],i=p.indexOf(x);if(i>1)p=p.slice(0,i).reverse().concat(p.slice(i))}return p}
-// First grade: one or two moves a car, adding and taking away only, totals to 20, and few numbers above 5
+// Solve by putting in every car that has only one way to go, round by round. Gives the number of cars that
+// still have a choice at the start of each round; it ends in 0 if no guessing is ever needed
+function rounds(p){let R=routes(p),out=[];for(;;){const open=R.filter(r=>r.length>1),one=R.filter(r=>r.length===1);out.push(open.length);if(!open.length||!one.length)return out;
+ const used=new Set(one.flat(2));R=open.map(r=>r.filter(q=>!q.some(c=>used.has(c))))}}
+// First grade: five cars with two moves each and a cone in the box left over. Adding and taking away only, totals to 20, and few numbers above 5
 function makeKids(seed){const R=rng(seed),ri=(a,b)=>a+(R()*(b-a+1)|0);
- for(;;){const h=ham(4,R),L=[3,3,3,3,2,2];for(let i=5;i;i--){const j=ri(0,i);[L[i],L[j]]=[L[j],L[i]]}
+ for(;;){const h=ham(4,R);h.splice(3*ri(0,5),1);const L=[3,3,3,3,3];
   for(let t=0;t<40;t++){const target=ri(5,10),tiles=[],cars=[],sol=[];let at=0,ok=true,big=0;
    for(const len of L){const s=h.slice(at,at+len);at+=len;if(R()<.5)s.reverse();let done=false;
     for(let q=0;q<60&&!done;q++){const v0=R()<.2?ri(6,10):ri(1,5),ts=[];let v=v0;if(v===target)continue;
@@ -118,7 +122,7 @@ function makeKids(seed){const R=rng(seed),ri=(a,b)=>a+(R()*(b-a+1)|0);
      big+=b;done=true;cars.push({at:s[0],v:v0,moves:len-1});sol.push(s);ts.forEach((x,i)=>tiles[s[i+1]]=x)}
     if(!done){ok=false;break}}
    if(!ok||!tiles.some(x=>x&&x.o==='−')||!tiles.some(x=>x&&x.o==='+'))continue;
-   const p={n:4,target,tiles,cars,sol};if(routes(p).filter(r=>r.length>1).length<=1&&count(p)===1)return p}}}
+   const p={n:4,target,tiles,cars,sol};const f=rounds(p);if(f[0]>=3&&f[1]>=2&&f[f.length-1]===0&&count(p)===1)return p}}}
 function make(mode,seed){if(mode==='kids')return makeKids(seed);const [n,k]=SIZES[mode],R=rng(seed),ri=(a,b)=>a+(R()*(b-a+1)|0);
  for(;;){const h=ham(n,R),L=Array(k).fill(3);let left=n*n-3*k;while(left){const i=ri(0,k-1);if(L[i]<7){L[i]++;left--}}
   for(let t=0;t<12;t++){const target=ri(8,30),tiles=[],cars=[],sol=[];let at=0,ok=true;
@@ -171,7 +175,7 @@ function load(m,fresh,link){if(forKids()&&m!=='kids'||linked()&&(!link&&store.ge
  mode=m;cancelAnimationFrame(driving);
  const want=m==='daily'?'daily-'+day():link||null;let g=store.get('game.'+m);
  if(fresh||!g||!g.paths||(want&&g.seed!==want))g={seed:want||m+'-'+Math.random().toString(36).slice(2),paths:null,moves:0,hints:0,won:false};
- const num=+g.seed.slice(6);level=m==='daily'?WEEK[dow(num)]:link?link.split('-')[0]:m;P=make(level,hash(g.seed));$('kidrules').hidden=level!=='kids';$('rules').hidden=level==='kids';$('kind').textContent=m==='daily'?num===1?'Puzzle #0 is for practice. Day 1 is tomorrow.':`${DAYS[dow(num)]}’s puzzle is ${level}.`:link?`A friend’s extra level (${NAME[level].toLowerCase()}), not today’s daily.`:`Extra level (${NAME[level].toLowerCase()}), not today’s daily.`;N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)g.paths=P.cars.map(c=>[c.at]);
+ const num=+g.seed.slice(6);level=m==='daily'?WEEK[dow(num)]:link?link.split('-')[0]:m;P=make(level,hash(g.seed));$('kidrules').hidden=level!=='kids';$('rules').hidden=level==='kids';$('kind').textContent=m==='daily'?num===1?'Puzzle #0 is for practice. Day 1 is tomorrow.':`${DAYS[dow(num)]}’s puzzle is ${level}.`:link?`A friend’s extra level (${NAME[level].toLowerCase()}), not today’s daily.`:`Extra level (${NAME[level].toLowerCase()}), not today’s daily.`;N=near(P.n);if(!g.paths||g.paths.length!==P.cars.length)Object.assign(g,{paths:P.cars.map(c=>[c.at]),won:false,moves:0,hints:0,hc:[],order:[]});
  G=g;if(G.hc){G.hc=[...new Set(G.hc)];G.hints=G.hc.length}// games saved while there was a clock: a finished one keeps its time, an open one starts from the tiles in place
  if(G.moves==null&&!G.won){G.moves=G.paths.reduce((n,p)=>n+p.length-1,0);delete G.time}hist=[];active=-1;held=-1;drag=null;msg='';cursor=P.cars[0].at;save();
  $('target').textContent=P.target;$('goal').textContent=P.target;$('signT').textContent='Target number '+P.target;
@@ -180,13 +184,14 @@ function load(m,fresh,link){if(forKids()&&m!=='kids'||linked()&&(!link&&store.ge
 function car(i,x,y,a=0){const c=COL[i];return `<g transform="translate(${x} ${y}) rotate(${a})"><g fill="#17131a"><rect x="-31" y="-27" width="9" height="17" rx="3"/><rect x="22" y="-27" width="9" height="17" rx="3"/><rect x="-31" y="13" width="9" height="17" rx="3"/><rect x="22" y="13" width="9" height="17" rx="3"/></g><rect x="-27" y="-37" width="54" height="74" rx="15" fill="${c}"/><path d="M-19-18Q0-29 19-18L16-9H-16Z" fill="#cfeaf5"/><path d="M-16 26H16L18 31Q0 36-18 31Z" fill="#cfeaf5"/><rect x="-21" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/><rect x="12" y="-35" width="9" height="5" rx="2" fill="#fff3b0"/></g>`}
 const flag=(x,y,k=1)=>{let q='';for(let i=0;i<12;i++)q+=`<rect x="${3+i%4*6}" y="${(i/4|0)*6}" width="6.2" height="6.2" fill="${(i%4+(i/4|0))%2?'#fff':'#1f1a17'}"/>`;
  return `<g transform="translate(${x} ${y}) scale(${k})"><g class="wave">${q}<rect x="3" width="24" height="18" fill="none" stroke="#1f1a17" stroke-width="1.5"/></g><rect y="-2" width="3.5" height="28" rx="1.5" fill="#1f1a17"/></g>`};
+const cone=(x,y)=>`<g transform="translate(${x} ${y})"><rect x="-46" y="-46" width="92" height="92" rx="13" fill="#8b8794"/><path d="M-7-34Q0-39 7-34L24 22H-24Z" fill="#ff6a13"/><path d="M-12.500-15H12.500L16.500-2H-16.500ZM-19.500 8H19.500L22.500 18H-22.500Z" fill="#fff8e8"/><rect x="-33" y="21" width="66" height="12" rx="5" fill="#d9540b"/></g>`;
 const xy=c=>[50+(c%P.n)*100,50+(c/P.n|0)*100];
 const line=p=>'M'+p.map(c=>xy(c).join(' ')).join('L');
 function draw(){const n=P.n;B.setAttribute('viewBox',`-10 -10 ${n*100+20} ${n*100+20}`);let s='';
  for(let c=0;c<n*n;c++){const[x,y]=xy(c);s+=`<rect x="${x-46}" y="${y-46}" width="92" height="92" rx="13" fill="var(--tile)"/>`}
  G.paths.forEach((p,i)=>{if(p.length<2)return;const bad=!left(i)&&!good(i);s+=`<path id="r${i}" d="${line(p)}" fill="none" stroke="${COL[i]}" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"${bad?' opacity=".6"':''}/>`;
   if(good(i))s+=`<path d="${line(p)}" fill="none" stroke="#ffe27a" stroke-width="4" stroke-dasharray="11 13" opacity=".75"/>`});
- for(let c=0;c<n*n;c++){const t=P.tiles[c];if(!t)continue;const[x,y]=xy(c),o=owner(c);
+ for(let c=0;c<n*n;c++){const t=P.tiles[c],o=owner(c);if(!t&&o>=0)continue;const[x,y]=xy(c);if(!t){s+=cone(x,y);continue}
   s+=`<text x="${x}" y="${y+13}" font-size="36" fill="${o<0?'var(--op)':'#fff'}"${o<0?'':` stroke="${COL[o]}" stroke-width="9" paint-order="stroke"`}>${t.o}${t.n}</text>`}
  P.cars.forEach((k,i)=>{if(G.won){const p=G.paths[i],[x,y]=xy(p.at(-1)),[u,v]=xy(p.at(-2));s+=`<g id="c${i}">${car(i,x,y,Math.atan2(y-v,x-u)*180/Math.PI+90)}<text x="${x}" y="${y+12}" font-size="31" fill="#fff">${P.target}</text></g>`;return}
   const[x,y]=xy(k.at),m=k.moves,l=left(i);s+=`<g id="c${i}">${car(i,x,y-6)}<text x="${x}" y="${y+13}" font-size="31" fill="#fff">${k.v}</text></g>`;
@@ -238,7 +243,7 @@ function step(i,c){const p=G.paths[i],tail=p[p.length-1];msg='';
  if(c===tail)return false;if(c===p[p.length-2]){p.pop();if(performance.now()-onto[tail]<SLIP)G.moves--;delete onto[tail];return true}
  if(!N[tail].includes(c))return false;
  if(p.includes(c))return false;
- if(!P.tiles[c]){msg='Another car is parked there.';return false}
+ if(!P.tiles[c]){msg=owner(c)<0?'The cone is in the way.':'Another car is parked there.';return false}
  if(owner(c)>=0){msg='That tile is already on another route.';return false}
  if(!left(i)){msg=good(i)?'':'No moves left. Back up to try another way.';return false}
  const v=total(i),w=apply(v,P.tiles[c]);
@@ -288,7 +293,7 @@ $('more').onclick=another;
 // A scroll can't be cancelled, so it is ignored
 document.addEventListener('touchend',e=>{const b=e.target.closest&&e.target.closest('button'),t=e.changedTouches[0];
  if(!b||b.disabled||!e.cancelable||e.touches.length||!b.contains(document.elementFromPoint(t.clientX,t.clientY)))return;e.preventDefault();b.click()},{passive:false});
-$('share').onclick=async()=>{const t=result()+(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?(mode==='daily'?'\n':'\n\nPlay this same level:\n')+location.href.split('#')[0]+(mode==='daily'?'':'#'+G.seed):'');
+$('share').onclick=async()=>{const t=result()+(mode==='daily'?'\n'+HOME:'\n\nPlay this same level:\n'+HOME+'#'+G.seed);
  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;top:0;opacity:0;font-size:16px';document.body.append(a);a.select();a.setSelectionRange(0,t.length);try{ok=document.execCommand('copy')}catch{}a.remove()}
  if(ok)$('share').textContent='Copied';else $('say').textContent=t;setTimeout(()=>$('share').textContent='Copy result',1800)};
 // Coming back to a tab left open since an earlier day shows the new daily, unless a game is under way
